@@ -1,0 +1,73 @@
+.vacaciones {
+  min-height: 100vh;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.vacaciones__resumen {
+  background: var(--stm-navy);
+  color: white;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  text-align: center;
+}
+
+.vacaciones__etiqueta {
+  margin: 0;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.vacaciones__saldo {
+  margin: 0.25rem 0 0;
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.vacaciones__saldo--negativo {
+  color: #ffb4b4;
+}
+
+.vacaciones__subtitulo {
+  font-size: 1rem;
+  color: var(--stm-navy);
+  margin: 0 0 0.75rem;
+}
+
+.vacaciones__vacio {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.vacaciones__tabla-wrap {
+  overflow-x: auto;
+}
+
+.vacaciones__tabla {
+  width: 100%;
+  min-width: 480px;
+  border-collapse: collapse;
+  background: white;
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+.vacaciones__tabla th,
+.vacaciones__tabla td {
+  padding: 0.75rem 1rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+
+.vacaciones__tabla th {
+  background: #f1f2f5;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.vacaciones__cantidad--negativa {
+  color: #b91c1c;
+}
