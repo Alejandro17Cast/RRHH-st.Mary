@@ -1,0 +1,228 @@
+.rrhh {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.rrhh__panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.75rem;
+}
+
+.rrhh__tarjeta {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 1rem;
+}
+
+.rrhh__tarjeta--principal {
+  background: var(--stm-navy);
+  color: white;
+  border-color: var(--stm-navy);
+}
+
+.rrhh__tarjeta-etiqueta {
+  display: block;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  opacity: 0.7;
+  margin-bottom: 0.25rem;
+}
+
+.rrhh__tarjeta-valor {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.rrhh__desglose {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.rrhh__desglose-bloque {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 1.25rem;
+}
+
+.rrhh__desglose-bloque h3 {
+  margin: 0 0 0.75rem;
+  font-size: 0.95rem;
+  color: var(--stm-navy);
+}
+
+.rrhh__desglose-fila {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.rrhh__desglose-fila:last-child {
+  border-bottom: none;
+}
+
+.rrhh__seccion {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 1.25rem;
+}
+
+.rrhh__filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.rrhh__filtros select,
+.rrhh__filtros input {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+
+.rrhh__tabla-wrap {
+  overflow-x: auto;
+}
+
+.rrhh__tabla {
+  width: 100%;
+  min-width: 700px;
+  border-collapse: collapse;
+}
+
+.rrhh__tabla th,
+.rrhh__tabla td {
+  padding: 0.7rem 0.9rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+}
+
+.rrhh__tabla th {
+  background: #f1f2f5;
+  color: var(--muted);
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+
+.rrhh__saldo--negativo {
+  color: #b91c1c;
+  font-weight: 600;
+}
+.rrhh__vacio {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.rrhh__lista {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.rrhh__solicitud {
+  border: 1px solid var(--border);
+  border-radius: 0.85rem;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.rrhh__solicitud-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.rrhh__solicitud-nombre {
+  margin: 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.rrhh__solicitud-area {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.rrhh__solicitud-detalle {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.rrhh__solicitud-origen {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--stm-navy);
+  font-style: italic;
+}
+
+.rrhh__solicitud-obs {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.rrhh__solicitud-acciones {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.rrhh__boton-aprobar,
+.rrhh__boton-rechazar,
+.rrhh__boton-confirmar-rechazo {
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rrhh__boton-aprobar {
+  background: var(--stm-green);
+  color: white;
+}
+
+.rrhh__boton-rechazar {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.rrhh__rechazo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.rrhh__rechazo textarea {
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+  font-family: inherit;
+}
+
+.rrhh__boton-confirmar-rechazo {
+  align-self: flex-start;
+  background: #991b1b;
+  color: white;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

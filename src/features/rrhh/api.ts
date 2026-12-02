@@ -1,0 +1,182 @@
+import { supabase } from "../../lib/supabase";
+import { unoDeRelacion } from "../../utils/supabase-helpers";
+
+export type PanelGeneral = {
+  totalDiasAcumulados: number;
+  personasFueraHoy: number;
+  solicitudesPendientes: number;
+  porTipoPersonal: { nombre: string; total: number }[];
+  porArea: { nombre: string; total: number }[];
+};
+
+export async function obtenerPanelGeneral(): Promise<PanelGeneral> {
+  const hoy = new Date().toISOString().slice(0, 10);
+
+  const [colaboradoresRes, saldosRes, fueraHoyRes, pendientesRes] = await Promise.all([
+    supabase.from("colaboradores").select("id, tipos_personal(nombre), areas(nombre)").eq("activo", true),
+    supabase.from("saldo_vacaciones").select("colaborador_id, saldo_actual"),
+    supabase
+      .from("solicitudes")
+      .select("id", { count: "exact", head: true })
+      .eq("tipo", "VACACIONES")
+      .eq("estado", "APROBADA")
+      .lte("fecha_inicio", hoy)
+      .gte("fecha_fin", hoy),
+    supabase
+      .from("solicitudes")
+      .select("id", { count: "exact", head: true })
+      .in("estado", ["PENDIENTE", "APROBADA_AREA"]),
+  ]);
+
+  if (colaboradoresRes.error) throw colaboradoresRes.error;
+  if (saldosRes.error) throw saldosRes.error;
+  if (fueraHoyRes.error) throw fueraHoyRes.error;
+  if (pendientesRes.error) throw pendientesRes.error;
+
+  const saldoPorId = new Map((saldosRes.data ?? []).map((s) => [s.colaborador_id, s.saldo_actual]));
+
+  const porTipoMap = new Map<string, number>();
+  const porAreaMap = new Map<string, number>();
+  let totalDiasAcumulados = 0;
+
+  for (const c of colaboradoresRes.data ?? []) {
+    const saldo = saldoPorId.get(c.id) ?? 0;
+    totalDiasAcumulados += saldo;
+
+    const tipoNombre =
+      unoDeRelacion(c.tipos_personal as { nombre: string } | { nombre: string }[] | null)?.nombre ?? "Sin tipo";
+    porTipoMap.set(tipoNombre, (porTipoMap.get(tipoNombre) ?? 0) + saldo);
+
+    const areaNombre =
+      unoDeRelacion(c.areas as { nombre: string } | { nombre: string }[] | null)?.nombre ?? "Sin área";
+    porAreaMap.set(areaNombre, (porAreaMap.get(areaNombre) ?? 0) + saldo);
+  }
+
+  return {
+    totalDiasAcumulados: Math.round(totalDiasAcumulados * 100) / 100,
+    personasFueraHoy: fueraHoyRes.count ?? 0,
+    solicitudesPendientes: pendientesRes.count ?? 0,
+    porTipoPersonal: Array.from(porTipoMap.entries()).map(([nombre, total]) => ({
+      nombre,
+      total: Math.round(total * 100) / 100,
+    })),
+    porArea: Array.from(porAreaMap.entries()).map(([nombre, total]) => ({
+      nombre,
+      total: Math.round(total * 100) / 100,
+    })),
+  };
+}
+
+export type ColaboradorConSaldo = {
+  id: string;
+  codigo: string;
+  nombre: string;
+  cargo: string | null;
+  tipoPersonalNombre: string;
+  areaNombre: string;
+  areaId: string;
+  encargadoNombre: string | null;
+  saldo: number;
+};
+
+export async function obtenerTodosLosColaboradores(): Promise<ColaboradorConSaldo[]> {
+  const { data, error } = await supabase
+    .from("colaboradores")
+    .select(
+      "id, codigo, nombre, cargo, area_id, tipos_personal(nombre), areas(nombre), jefe:jefe_inmediato_id(nombre)"
+    )
+    .eq("activo", true)
+    .order("nombre");
+
+  if (error) throw error;
+
+  const ids = (data ?? []).map((c) => c.id);
+  if (ids.length === 0) return [];
+
+  const { data: saldos, error: errorSaldos } = await supabase
+    .from("saldo_vacaciones")
+    .select("colaborador_id, saldo_actual")
+    .in("colaborador_id", ids);
+
+  if (errorSaldos) throw errorSaldos;
+
+  const saldoPorId = new Map((saldos ?? []).map((s) => [s.colaborador_id, s.saldo_actual]));
+
+  return (data ?? []).map((c) => ({
+    id: c.id,
+    codigo: c.codigo,
+    nombre: c.nombre,
+    cargo: c.cargo,
+    tipoPersonalNombre:
+      unoDeRelacion(c.tipos_personal as { nombre: string } | { nombre: string }[] | null)?.nombre ?? "—",
+    areaNombre: unoDeRelacion(c.areas as { nombre: string } | { nombre: string }[] | null)?.nombre ?? "—",
+    areaId: c.area_id,
+    encargadoNombre: unoDeRelacion(c.jefe as { nombre: string } | { nombre: string }[] | null)?.nombre ?? null,
+    saldo: saldoPorId.get(c.id) ?? 0,
+  }));
+}export type SolicitudParaRRHH = {
+  id: string;
+  colaboradorNombre: string;
+  areaNombre: string;
+  tipo: "VACACIONES" | "PERMISO";
+  estado: "PENDIENTE" | "APROBADA_AREA";
+  fechaInicio: string | null;
+  fechaFin: string | null;
+  diasSolicitados: number | null;
+  fechaPermiso: string | null;
+  duracion: string | null;
+  motivoPermiso: string | null;
+  observaciones: string | null;
+  creadoEn: string;
+};
+
+export async function obtenerSolicitudesParaRRHH(): Promise<SolicitudParaRRHH[]> {
+  const { data, error } = await supabase
+    .from("solicitudes")
+    .select(
+      "id, tipo, estado, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, duracion, motivo_permiso, observaciones, creado_en, colaboradores!solicitudes_colaborador_id_fkey(nombre, areas(nombre))"
+    )
+    .in("estado", ["PENDIENTE", "APROBADA_AREA"])
+    .order("creado_en", { ascending: true });
+
+  if (error) throw error;
+
+  return (data ?? []).map((s) => {
+    const colaborador = unoDeRelacion(
+      s.colaboradores as
+        | { nombre: string; areas: { nombre: string } | { nombre: string }[] | null }
+        | { nombre: string; areas: { nombre: string } | { nombre: string }[] | null }[]
+        | null
+    );
+    const area = colaborador ? unoDeRelacion(colaborador.areas) : null;
+
+    return {
+      id: s.id,
+      colaboradorNombre: colaborador?.nombre ?? "—",
+      areaNombre: area?.nombre ?? "—",
+      tipo: s.tipo,
+      estado: s.estado,
+      fechaInicio: s.fecha_inicio,
+      fechaFin: s.fecha_fin,
+      diasSolicitados: s.dias_solicitados,
+      fechaPermiso: s.fecha_permiso,
+      duracion: s.duracion,
+      motivoPermiso: s.motivo_permiso,
+      observaciones: s.observaciones,
+      creadoEn: s.creado_en,
+    };
+  });
+}
+
+export async function aprobarSolicitudFinal(id: string) {
+  const { error } = await supabase.from("solicitudes").update({ estado: "APROBADA" }).eq("id", id);
+  if (error) throw error;
+}
+
+export async function rechazarSolicitudFinal(id: string, motivo: string) {
+  const { error } = await supabase
+    .from("solicitudes")
+    .update({ estado: "RECHAZADA", motivo_rechazo: motivo })
+    .eq("id", id);
+  if (error) throw error;
+}
