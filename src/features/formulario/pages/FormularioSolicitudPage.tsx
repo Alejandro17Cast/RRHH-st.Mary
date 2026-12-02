@@ -1,0 +1,406 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { useSession } from "../../../auth/AuthProvider";
+import {
+  obtenerMiPerfilSolicitud,
+  obtenerMisSolicitudes,
+  crearSolicitudVacaciones,
+  crearSolicitudPermiso,
+  type PerfilSolicitud,
+  type Solicitud,
+  type DuracionPermiso,
+  type MotivoPermiso,
+} from "../api";
+import { formatDias } from "../../../utils/format";
+import "./FormularioSolicitudPage.css";
+
+const DURACION_LABEL: Record<DuracionPermiso, string> = {
+  HORAS: "Horas",
+  MEDIO_DIA: "Medio día",
+  DIA_COMPLETO: "Día completo",
+  VARIOS_DIAS: "Varios días",
+};
+
+const MOTIVO_LABEL: Record<MotivoPermiso, string> = {
+  CITA_MEDICA: "Cita médica",
+  CITA_MEDICA_HIJOS: "Cita médica de hijos(as)",
+  TRAMITE_PERSONAL: "Trámite personal",
+  EMERGENCIA_FAMILIAR: "Emergencia familiar",
+  DUELO: "Duelo",
+  ESTUDIOS_O_EXAMEN: "Estudios o examen",
+  CITACION_JUDICIAL_O_INSS: "Citación judicial o INSS",
+  OTRO: "Otro",
+};
+
+const ESTADO_LABEL: Record<Solicitud["estado"], string> = {
+  PENDIENTE: "Pendiente",
+  APROBADA_AREA: "Aprobada por área",
+  APROBADA: "Aprobada",
+  RECHAZADA: "Rechazada",
+  CANCELADA: "Cancelada",
+  DISFRUTADA: "Disfrutada",
+};
+
+type Tipo = "VACACIONES" | "PERMISO";
+
+export function FormularioSolicitudPage() {
+  const { session } = useSession();
+  const [perfil, setPerfil] = useState<PerfilSolicitud | null>(null);
+  const [solicitudes, setSolicitudes] = useState<Solicitud[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const [tipo, setTipo] = useState<Tipo>("VACACIONES");
+  const [fechaInicio, setFechaInicio] = useState("");
+  const [fechaFin, setFechaFin] = useState("");
+  const [fechaRegresoVacaciones, setFechaRegresoVacaciones] = useState("");
+
+  const [fechaPermiso, setFechaPermiso] = useState("");
+  const [horaInicio, setHoraInicio] = useState("");
+  const [horaFin, setHoraFin] = useState("");
+  const [duracion, setDuracion] = useState<DuracionPermiso>("HORAS");
+  const [fechaRegresoPermiso, setFechaRegresoPermiso] = useState("");
+  const [motivoPermiso, setMotivoPermiso] = useState<MotivoPermiso>("CITA_MEDICA");
+  const [motivoOtro, setMotivoOtro] = useState("");
+
+  const [observaciones, setObservaciones] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [errorForm, setErrorForm] = useState("");
+  const [confirmacion, setConfirmacion] = useState(false);
+
+  useEffect(() => {
+    const colaboradorId = session?.user.id;
+    if (!colaboradorId) return;
+
+    let cancelled = false;
+
+    async function cargar(id: string) {
+      try {
+        const [miPerfil, misSolicitudes] = await Promise.all([
+          obtenerMiPerfilSolicitud(id),
+          obtenerMisSolicitudes(id),
+        ]);
+
+        if (cancelled) return;
+        setPerfil(miPerfil);
+        setSolicitudes(misSolicitudes);
+      } catch {
+        if (cancelled) return;
+        setError("No se pudo cargar la información del formulario.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    void cargar(colaboradorId);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.user.id]);
+
+  function limpiarFormulario() {
+    setFechaInicio("");
+    setFechaFin("");
+    setFechaRegresoVacaciones("");
+    setFechaPermiso("");
+    setHoraInicio("");
+    setHoraFin("");
+    setDuracion("HORAS");
+    setFechaRegresoPermiso("");
+    setMotivoPermiso("CITA_MEDICA");
+    setMotivoOtro("");
+    setObservaciones("");
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+
+    const colaboradorId = session?.user.id;
+    if (!colaboradorId) return;
+
+    setErrorForm("");
+
+    if (tipo === "VACACIONES") {
+      if (!fechaInicio || !fechaFin) {
+        setErrorForm("Completa el período de vacaciones.");
+        return;
+      }
+    } else {
+      if (!fechaPermiso || !duracion || !motivoPermiso) {
+        setErrorForm("Completa la fecha, la duración y el motivo del permiso.");
+        return;
+      }
+      if (motivoPermiso === "OTRO" && !motivoOtro.trim()) {
+        setErrorForm("Especifica el motivo en 'Otro'.");
+        return;
+      }
+    }
+
+    setEnviando(true);
+
+    try {
+      if (tipo === "VACACIONES") {
+        await crearSolicitudVacaciones({
+          colaboradorId,
+          fechaInicio,
+          fechaFin,
+          fechaRegreso: fechaRegresoVacaciones,
+          observaciones,
+        });
+      } else {
+        await crearSolicitudPermiso({
+          colaboradorId,
+          fechaPermiso,
+          horaInicio,
+          horaFin,
+          duracion,
+          fechaRegreso: fechaRegresoPermiso,
+          motivoPermiso,
+          motivoOtro,
+          observaciones,
+        });
+      }
+
+      const nuevasSolicitudes = await obtenerMisSolicitudes(colaboradorId);
+      setSolicitudes(nuevasSolicitudes);
+      limpiarFormulario();
+      setConfirmacion(true);
+    } catch {
+      setErrorForm("No se pudo enviar la solicitud. Intenta de nuevo.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  if (loading) {
+    return <p role="status">Cargando…</p>;
+  }
+
+  if (error) {
+    return <p role="alert">{error}</p>;
+  }
+
+  return (
+    <main className="formulario">
+      <header className="formulario__encabezado">
+        <h1 className="formulario__titulo">Solicitud y Autorización de Personal</h1>
+        <p className="formulario__fecha">
+          Fecha de solicitud: {new Date().toLocaleDateString("es-NI")}
+        </p>
+      </header>
+
+      {confirmacion && (
+        <div className="formulario__confirmacion" role="status">
+          Solicitud enviada. Preséntate en Recursos Humanos dentro de las próximas{" "}
+          <strong>24 horas</strong> para firmar el documento.
+          <button type="button" onClick={() => setConfirmacion(false)} aria-label="Cerrar">
+            ×
+          </button>
+        </div>
+      )}
+
+      <form className="formulario__form" onSubmit={handleSubmit}>
+        <section className="formulario__seccion">
+          <h2 className="formulario__seccion-titulo">Datos del colaborador</h2>
+          <div className="formulario__perfil">
+            <div>
+              <span className="formulario__perfil-etiqueta">Nombre</span>
+              <span>{perfil?.nombre}</span>
+            </div>
+            <div>
+              <span className="formulario__perfil-etiqueta">Cargo / área</span>
+              <span>
+                {perfil?.cargo ?? "—"} / {perfil?.area_nombre ?? "—"}
+              </span>
+            </div>
+            <div>
+              <span className="formulario__perfil-etiqueta">Responsable inmediato</span>
+              <span>{perfil?.jefe_nombre ?? "No asignado todavía"}</span>
+            </div>
+          </div>
+        </section>
+
+        <section className="formulario__seccion">
+          <h2 className="formulario__seccion-titulo">Tipo de solicitud</h2>
+          <div className="formulario__tipo">
+            <label>
+              <input
+                type="radio"
+                name="tipo"
+                checked={tipo === "VACACIONES"}
+                onChange={() => setTipo("VACACIONES")}
+              />
+              Vacaciones
+            </label>
+            <label>
+              <input
+                type="radio"
+                name="tipo"
+                checked={tipo === "PERMISO"}
+                onChange={() => setTipo("PERMISO")}
+              />
+              Permiso
+            </label>
+          </div>
+          <p className="formulario__nota">
+            La deducción de salario no está disponible todavía en este sistema.
+          </p>
+        </section>
+
+        {tipo === "VACACIONES" ? (
+          <section className="formulario__seccion formulario__seccion--vacaciones">
+            <h2 className="formulario__seccion-titulo">Solicitud de vacaciones</h2>
+            <div className="formulario__fila">
+              <label className="formulario__campo">
+                Del
+                <input type="date" required value={fechaInicio} onChange={(e) => setFechaInicio(e.target.value)} />
+              </label>
+              <label className="formulario__campo">
+                Al
+                <input type="date" required value={fechaFin} onChange={(e) => setFechaFin(e.target.value)} />
+              </label>
+              <label className="formulario__campo">
+                Regresa el (opcional)
+                <input
+                  type="date"
+                  value={fechaRegresoVacaciones}
+                  onChange={(e) => setFechaRegresoVacaciones(e.target.value)}
+                />
+              </label>
+            </div>
+            <p className="formulario__nota">
+              El total de días se calcula automáticamente (excluyendo fines de semana y feriados).
+            </p>
+          </section>
+        ) : (
+          <section className="formulario__seccion formulario__seccion--permiso">
+            <h2 className="formulario__seccion-titulo">Solicitud de permiso</h2>
+            <div className="formulario__fila">
+              <label className="formulario__campo">
+                Fecha
+                <input type="date" required value={fechaPermiso} onChange={(e) => setFechaPermiso(e.target.value)} />
+              </label>
+              <label className="formulario__campo">
+                Horario de
+                <input type="time" value={horaInicio} onChange={(e) => setHoraInicio(e.target.value)} />
+              </label>
+              <label className="formulario__campo">
+                a
+                <input type="time" value={horaFin} onChange={(e) => setHoraFin(e.target.value)} />
+              </label>
+            </div>
+
+            <div className="formulario__campo">
+              <span>Duración</span>
+              <div className="formulario__opciones">
+                {(Object.keys(DURACION_LABEL) as DuracionPermiso[]).map((opcion) => (
+                  <label key={opcion}>
+                    <input
+                      type="radio"
+                      name="duracion"
+                      checked={duracion === opcion}
+                      onChange={() => setDuracion(opcion)}
+                    />
+                    {DURACION_LABEL[opcion]}
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <label className="formulario__campo">
+              Regresa el
+              <input
+                type="date"
+                value={fechaRegresoPermiso}
+                onChange={(e) => setFechaRegresoPermiso(e.target.value)}
+              />
+            </label>
+
+            <div className="formulario__campo">
+              <span>Motivo</span>
+              <div className="formulario__opciones">
+                {(Object.keys(MOTIVO_LABEL) as MotivoPermiso[]).map((opcion) => (
+                  <label key={opcion}>
+                    <input
+                      type="radio"
+                      name="motivo"
+                      checked={motivoPermiso === opcion}
+                      onChange={() => setMotivoPermiso(opcion)}
+                    />
+                    {MOTIVO_LABEL[opcion]}
+                  </label>
+                ))}
+              </div>
+              {motivoPermiso === "OTRO" && (
+                <input
+                  type="text"
+                  placeholder="Especifica el motivo"
+                  value={motivoOtro}
+                  onChange={(e) => setMotivoOtro(e.target.value)}
+                />
+              )}
+            </div>
+          </section>
+        )}
+
+        <label className="formulario__campo">
+          Observaciones
+          <textarea value={observaciones} onChange={(e) => setObservaciones(e.target.value)} rows={2} />
+        </label>
+
+        {errorForm && <p role="alert" className="formulario__error">{errorForm}</p>}
+
+        <button type="submit" className="formulario__enviar" disabled={enviando}>
+          {enviando ? "Enviando…" : "Enviar solicitud"}
+        </button>
+      </form>
+
+      <section className="formulario__seccion">
+        <h2 className="formulario__seccion-titulo">Mis solicitudes</h2>
+
+        {solicitudes.length === 0 ? (
+          <p className="formulario__vacio">Todavía no has enviado ninguna solicitud.</p>
+        ) : (
+          <div className="formulario__tabla-wrap">
+            <table className="formulario__tabla">
+              <thead>
+                <tr>
+                  <th>Tipo</th>
+                  <th>Fecha(s)</th>
+                  <th>Detalle</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {solicitudes.map((s) => (
+                  <tr key={s.id}>
+                    <td>{s.tipo === "VACACIONES" ? "Vacaciones" : "Permiso"}</td>
+                    <td>
+                      {s.tipo === "VACACIONES"
+                        ? `${new Date(s.fecha_inicio!).toLocaleDateString("es-NI")} - ${new Date(
+                            s.fecha_fin!
+                          ).toLocaleDateString("es-NI")}`
+                        : new Date(s.fecha_permiso!).toLocaleDateString("es-NI")}
+                    </td>
+                    <td>
+                      {s.tipo === "VACACIONES"
+                        ? `${formatDias(s.dias_solicitados ?? 0)} días`
+                        : `${DURACION_LABEL[s.duracion!]} · ${
+                            s.motivo_permiso === "OTRO" ? s.motivo_otro : MOTIVO_LABEL[s.motivo_permiso!]
+                          }`}
+                    </td>
+                    <td>
+                      <span className={`formulario__badge formulario__badge--${s.estado.toLowerCase()}`}>
+                        {ESTADO_LABEL[s.estado]}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
