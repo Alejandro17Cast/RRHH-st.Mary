@@ -1,0 +1,158 @@
+import { useEffect, useState } from "react";
+import { NavLink } from "react-router-dom";
+import { useSession } from "../auth/AuthProvider";
+import "./Sidebar.css";
+
+const ROL_LABEL: Record<string, string> = {
+  RRHH: "Encargada de RRHH",
+  ENCARGADO_AREA: "Encargado de área",
+  PERSONAL: "Personal",
+};
+
+const MODULOS = [
+  {
+    to: "/dashboard",
+    label: "Inicio",
+    roles: ["RRHH", "ENCARGADO_AREA", "PERSONAL"],
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M3 11l9-7 9 7" />
+        <path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9" />
+      </svg>
+    ),
+  },
+  {
+    to: "/vacaciones",
+    label: "Vacaciones",
+    roles: ["RRHH", "ENCARGADO_AREA", "PERSONAL"],
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <rect x="3" y="5" width="18" height="16" rx="2" />
+        <path d="M16 3v4M8 3v4M3 10h18" />
+      </svg>
+    ),
+  },
+  {
+    to: "/solicitudes/nueva",
+    label: "Nueva solicitud",
+    roles: ["RRHH", "ENCARGADO_AREA", "PERSONAL"],
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M14 3v4a1 1 0 0 0 1 1h4" />
+        <path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2Z" />
+        <path d="M12 11v6M9 14h6" />
+      </svg>
+    ),
+  },
+    {
+    to: "/rrhh",
+    label: "Panel RRHH",
+    roles: ["RRHH"],
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M3 3v18h18" />
+        <path d="M7 15l4-6 4 3 5-8" />
+      </svg>
+    ),
+  },
+  {
+    to: "/equipo",
+    label: "Mi equipo",
+    roles: ["RRHH", "ENCARGADO_AREA"],
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <circle cx="9" cy="8" r="3" />
+        <path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6" />
+        <circle cx="18" cy="9" r="2.5" />
+        <path d="M15.5 14c2.5.3 4.5 2.3 4.5 6" />
+      </svg>
+    ),
+  },
+];
+
+function leerPreferencia() {
+  try {
+    return localStorage.getItem("stm-sidebar-colapsado") === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function Sidebar() {
+  const { colaborador, signOut } = useSession();
+  const [colapsado, setColapsado] = useState(leerPreferencia);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("stm-sidebar-colapsado", colapsado ? "1" : "0");
+    } catch {
+      // Si el navegador bloquea localStorage, simplemente no se recuerda la preferencia.
+    }
+  }, [colapsado]);
+
+  const modulosVisibles = MODULOS.filter(
+    (modulo) => colaborador && modulo.roles.includes(colaborador.rol)
+  );
+
+  return (
+    <aside className={`sidebar ${colapsado ? "sidebar--colapsado" : ""}`}>
+      <div className="sidebar__top">
+        <div className="sidebar__brand">
+          <img src="/logo-stmary.png" alt="St. Mary School" className="sidebar__logo" />
+          {!colapsado && <span className="sidebar__brand-text">Portal RRHH</span>}
+        </div>
+
+        <button
+          type="button"
+          className="sidebar__toggle"
+          onClick={() => setColapsado((valor) => !valor)}
+          aria-label={colapsado ? "Expandir menú" : "Contraer menú"}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            {colapsado ? <path d="M9 6l6 6-6 6" /> : <path d="M15 6l-6 6 6 6" />}
+          </svg>
+        </button>
+      </div>
+
+      <nav className="sidebar__nav">
+        {modulosVisibles.map((modulo) => (
+          <NavLink
+            key={modulo.to}
+            to={modulo.to}
+            title={colapsado ? modulo.label : undefined}
+            className={({ isActive }) =>
+              `sidebar__item ${isActive ? "sidebar__item--activo" : ""}`
+            }
+          >
+            {modulo.icon}
+            {!colapsado && <span>{modulo.label}</span>}
+          </NavLink>
+        ))}
+      </nav>
+
+      <div className="sidebar__footer">
+        {!colapsado && (
+          <div>
+            <p className="sidebar__usuario-nombre">{colaborador?.nombre}</p>
+            <p className="sidebar__usuario-rol">
+              {colaborador?.rol ? ROL_LABEL[colaborador.rol] ?? colaborador.rol : ""}
+            </p>
+          </div>
+        )}
+        <button
+          type="button"
+          className="sidebar__signout"
+          title={colapsado ? "Cerrar sesión" : undefined}
+          onClick={() => void signOut()}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <path d="M16 17l5-5-5-5" />
+            <path d="M21 12H9" />
+          </svg>
+          {!colapsado && <span>Cerrar sesión</span>}
+        </button>
+      </div>
+    </aside>
+  );
+}
