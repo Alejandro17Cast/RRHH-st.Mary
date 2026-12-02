@@ -1,0 +1,50 @@
+.resumen-saldo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+}
+
+.resumen-saldo__item {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.resumen-saldo__item--principal {
+  background: var(--stm-navy);
+  border-color: var(--stm-navy);
+}
+
+.resumen-saldo__item--principal .resumen-saldo__etiqueta {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.resumen-saldo__item--principal .resumen-saldo__valor {
+  color: white;
+}
+
+.resumen-saldo__etiqueta {
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.resumen-saldo__valor {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.resumen-saldo__valor--texto {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.resumen-saldo__valor--negativo {
+  color: #ffb4b4;
+}

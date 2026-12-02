@@ -1,0 +1,40 @@
+.notificaciones {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.notificaciones__item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.notificaciones__item--solicitud_aprobada {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.notificaciones__item--solicitud_rechazada {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.notificaciones__item--acumulacion_excesiva {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.notificaciones__item button {
+  border: none;
+  background: none;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  color: inherit;
+  flex-shrink: 0;
+}

@@ -1,19 +1,36 @@
 import { useEffect, useState } from "react";
 import { useSession } from "../../../auth/AuthProvider";
-import { obtenerMiSaldo, obtenerMisMovimientos, type Movimiento } from "../api";
+import {
+  obtenerMiSaldo,
+  obtenerMisMovimientos,
+  obtenerMisVacacionesAprobadas,
+  obtenerResumenSaldo,
+  obtenerMisNotificaciones,
+  type Movimiento,
+  type ResumenSaldo as ResumenSaldoType,
+  type Notificacion,
+} from "../api";
 import { formatDias } from "../../../utils/format";
+import { ResumenSaldo } from "../components/ResumenSaldo";
+import { ProyeccionSaldo } from "../components/ProyeccionSaldo";
+import { CalendarioPersonal } from "../components/CalendarioPersonal";
+import { Notificaciones } from "../components/Notificaciones";
 import "./VacacionesPage.css";
 
 const TIPO_LABEL: Record<Movimiento["tipo"], string> = {
   DEVENGO: "Devengo",
   DESCANSO: "Descanso",
   AJUSTE: "Ajuste",
+  ANULACION: "Anulación",
+  CAMBIO_TIPO: "Cambio de tipo de personal",
 };
 
 export function VacacionesPage() {
   const { session } = useSession();
-  const [saldo, setSaldo] = useState<number | null>(null);
   const [movimientos, setMovimientos] = useState<Movimiento[]>([]);
+  const [vacacionesAprobadas, setVacacionesAprobadas] = useState<{ fecha_inicio: string; fecha_fin: string }[]>([]);
+  const [resumen, setResumen] = useState<ResumenSaldoType | null>(null);
+  const [notificaciones, setNotificaciones] = useState<Notificacion[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -23,16 +40,20 @@ export function VacacionesPage() {
 
     let cancelled = false;
 
-    async function cargar() {
+    async function cargar(id: string) {
       try {
-        const [saldoActual, historial] = await Promise.all([
-          obtenerMiSaldo(colaboradorId),
-          obtenerMisMovimientos(colaboradorId),
+        const [historial, aprobadas, miResumen, misNotificaciones] = await Promise.all([
+          obtenerMisMovimientos(id),
+          obtenerMisVacacionesAprobadas(id),
+          obtenerResumenSaldo(id),
+          obtenerMisNotificaciones(id),
         ]);
 
         if (cancelled) return;
-        setSaldo(saldoActual);
         setMovimientos(historial);
+        setVacacionesAprobadas(aprobadas);
+        setResumen(miResumen);
+        setNotificaciones(misNotificaciones);
       } catch {
         if (cancelled) return;
         setError("No se pudo cargar tu información de vacaciones.");
@@ -41,12 +62,16 @@ export function VacacionesPage() {
       }
     }
 
-    void cargar();
+    void cargar(colaboradorId);
 
     return () => {
       cancelled = true;
     };
   }, [session?.user.id]);
+
+  function handleNotificacionLeida(id: string) {
+    setNotificaciones((actuales) => actuales.map((n) => (n.id === id ? { ...n, leida: true } : n)));
+  }
 
   if (loading) {
     return <p role="status">Cargando…</p>;
@@ -58,50 +83,55 @@ export function VacacionesPage() {
 
   return (
     <main className="vacaciones">
-      <section className="vacaciones__resumen">
-        <p className="vacaciones__etiqueta">Saldo actual</p>
-        <p
-          className={`vacaciones__saldo ${
-            saldo !== null && saldo < 0 ? "vacaciones__saldo--negativo" : ""
-          }`}
-        >
-          {formatDias(saldo ?? 0)} días
-        </p>
-      </section>
+      <Notificaciones notificaciones={notificaciones} onMarcarLeida={handleNotificacionLeida} />
 
-      <section>
-        <h2 className="vacaciones__subtitulo">Historial de movimientos</h2>
+      {resumen && <ResumenSaldo resumen={resumen} />}
 
-        {movimientos.length === 0 ? (
-          <p className="vacaciones__vacio">Todavía no tienes movimientos registrados.</p>
-        ) : (
-          <div className="vacaciones__tabla-wrap">
-            <table className="vacaciones__tabla">
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th>Tipo</th>
-                  <th>Días</th>
-                  <th>Detalle</th>
-                </tr>
-              </thead>
-              <tbody>
-                {movimientos.map((m) => (
-                  <tr key={m.id}>
-                    <td>{new Date(m.fecha).toLocaleDateString("es-NI")}</td>
-                    <td>{TIPO_LABEL[m.tipo]}</td>
-                    <td className={m.cantidad < 0 ? "vacaciones__cantidad--negativa" : ""}>
-                      {m.cantidad > 0 ? "+" : ""}
-                      {formatDias(m.cantidad)}
-                    </td>
-                    <td>{m.descripcion ?? "—"}</td>
+      <div className="vacaciones__columnas">
+        <section className="vacaciones__columna">
+          <h2 className="vacaciones__subtitulo">Historial de movimientos</h2>
+
+          {movimientos.length === 0 ? (
+            <p className="vacaciones__vacio">Todavía no tienes movimientos registrados.</p>
+          ) : (
+            <div className="vacaciones__tabla-wrap">
+              <table className="vacaciones__tabla">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Tipo</th>
+                    <th>Días</th>
+                    <th>Detalle</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+                </thead>
+                <tbody>
+                  {movimientos.map((m) => (
+                    <tr key={m.id}>
+                      <td>{new Date(m.fecha).toLocaleDateString("es-NI")}</td>
+                      <td>{TIPO_LABEL[m.tipo]}</td>
+                      <td className={m.cantidad < 0 ? "vacaciones__cantidad--negativa" : ""}>
+                        {m.cantidad > 0 ? "+" : ""}
+                        {formatDias(m.cantidad)}
+                      </td>
+                      <td>{m.descripcion ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        <section className="vacaciones__columna">
+          <h2 className="vacaciones__subtitulo">Proyección</h2>
+          {resumen && (
+            <ProyeccionSaldo saldoActual={resumen.disponibles} diasPorAnio={resumen.diasPorAnio} />
+          )}
+
+          <h2 className="vacaciones__subtitulo vacaciones__subtitulo--espaciado">Calendario personal</h2>
+          <CalendarioPersonal solicitudesAprobadas={vacacionesAprobadas} />
+        </section>
+      </div>
     </main>
   );
 }

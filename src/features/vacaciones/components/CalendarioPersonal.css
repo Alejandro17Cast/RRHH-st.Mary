@@ -1,0 +1,68 @@
+.calendario {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 1rem;
+}
+
+.calendario__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.75rem;
+  font-weight: 600;
+  color: var(--stm-navy);
+  font-size: 0.9rem;
+}
+
+.calendario__header button {
+  border: none;
+  background: var(--background);
+  border-radius: 0.4rem;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+  font-size: 1rem;
+}
+
+.calendario__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.25rem;
+  text-align: center;
+}
+
+.calendario__grid--encabezado {
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+
+.calendario__dia {
+  padding: 0.4rem 0;
+  border-radius: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.calendario__dia--vacaciones {
+  background: var(--stm-green);
+  color: white;
+  font-weight: 600;
+}
+
+.calendario__leyenda {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.calendario__muestra {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--stm-green);
+  display: inline-block;
+}
