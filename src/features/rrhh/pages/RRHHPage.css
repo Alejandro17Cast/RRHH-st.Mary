@@ -226,3 +226,77 @@ button:disabled {
   opacity: 0.6;
   cursor: default;
 }
+.rrhh__error-accion {
+  background: #fee2e2;
+  color: #991b1b;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  margin: 0;
+  font-size: 0.85rem;
+}
+.rrhh__boton-exportar {
+  border: none;
+  background: var(--stm-green);
+  color: white;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}.rrhh__ajuste-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-end;
+}
+
+.rrhh__campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  flex: 1;
+  min-width: 160px;
+}
+
+.rrhh__campo--ancho {
+  flex-basis: 100%;
+}
+
+.rrhh__campo select,
+.rrhh__campo input,
+.rrhh__campo textarea {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+  font-family: inherit;
+}
+.rrhh__fila-inactiva {
+  opacity: 0.55;
+}
+
+.rrhh__boton-editar {
+  border: none;
+  background: var(--background);
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.4rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.rrhh__edicion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-end;
+  background: var(--background);
+  padding: 1rem;
+  border-radius: 0.75rem;
+}
+
+.rrhh__campo--checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
