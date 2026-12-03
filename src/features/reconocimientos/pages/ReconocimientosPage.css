@@ -1,0 +1,189 @@
+.reconocimientos {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.reconocimientos__titulo {
+  margin: 0;
+  color: var(--stm-navy);
+  font-size: 1.25rem;
+}
+
+.reconocimientos__seccion {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 1.25rem;
+}
+
+.reconocimientos__seccion h2 {
+  margin: 0 0 1rem;
+  font-size: 1rem;
+  color: var(--stm-navy);
+}
+
+.reconocimientos__form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.reconocimientos__campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+}
+
+.reconocimientos__campo select,
+.reconocimientos__campo textarea {
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--border);
+  font-size: 0.9rem;
+  font-family: inherit;
+}
+
+.reconocimientos__boton {
+  align-self: flex-start;
+  border: none;
+  background: var(--stm-green);
+  color: white;
+  padding: 0.65rem 1.25rem;
+  border-radius: 0.6rem;
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.reconocimientos__boton:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.reconocimientos__muro {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.reconocimientos__tarjeta {
+  background: var(--background);
+  border-radius: 0.75rem;
+  padding: 1rem;
+}
+
+.reconocimientos__tarjeta-nombres {
+  margin: 0 0 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--stm-navy);
+}
+
+.reconocimientos__tarjeta-mensaje {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.reconocimientos__tarjeta-fecha {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.reconocimientos__vacio {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+.reconocimientos__badge {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  margin-left: 0.5rem;
+}
+
+.reconocimientos__badge--pendiente {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.reconocimientos__badge--aprobado {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.reconocimientos__badge--rechazado {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.reconocimientos__acciones {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+
+.reconocimientos__boton-aprobar,
+.reconocimientos__boton-rechazar,
+.reconocimientos__boton-confirmar {
+  border: none;
+  padding: 0.45rem 0.9rem;
+  border-radius: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reconocimientos__boton-aprobar {
+  background: var(--stm-green);
+  color: white;
+}
+
+.reconocimientos__boton-rechazar {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.reconocimientos__boton-confirmar {
+  background: #991b1b;
+  color: white;
+}
+
+.reconocimientos__rechazo {
+  margin-top: 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.reconocimientos__rechazo textarea {
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+  font-family: inherit;
+}
+
+.reconocimientos__error {
+  background: #fee2e2;
+  color: #991b1b;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.reconocimientos__exito {
+  background: #dcfce7;
+  color: #166534;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  margin: 0;
+  font-size: 0.85rem;
+}
