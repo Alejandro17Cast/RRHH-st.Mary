@@ -5,7 +5,8 @@ import {
   obtenerSolicitudesPendientesEquipo,
   aprobarSolicitudArea,
   rechazarSolicitudArea,
-  obtenerVacacionesAprobadasEquipo,
+  obtenerAusenciasAprobadasEquipo,
+  calcularRangoAusencia,
   obtenerMiArea,
   obtenerMisDelegaciones,
   crearDelegacion,
@@ -54,7 +55,7 @@ export function EquipoPage() {
       const [miEquipo, misPendientes, misAusencias, miArea, misDelegaciones] = await Promise.all([
         obtenerMiEquipo(session!.user.id),
         obtenerSolicitudesPendientesEquipo(),
-        obtenerVacacionesAprobadasEquipo(),
+        obtenerAusenciasAprobadasEquipo(),
         obtenerMiArea(session!.user.id),
         obtenerMisDelegaciones(session!.user.id),
       ]);
@@ -265,15 +266,20 @@ export function EquipoPage() {
         ) : (
           <div className="equipo__lista">
             {pendientes.map((s) => {
-              const choques =
-                s.tipo === "VACACIONES" && s.fechaInicio && s.fechaFin
-                  ? buscarChoques(s.fechaInicio, s.fechaFin, ausencias).filter(
-                      (a) => a.colaboradorNombre !== s.colaboradorNombre
-                    )
-                  : [];
+              const rango = calcularRangoAusencia(
+                s.tipo,
+                s.fechaInicio,
+                s.fechaFin,
+                s.fechaPermiso,
+                s.duracion,
+                s.fechaRegreso
+              );
 
-              const disponiblesSiSeAprueba =
-                s.tipo === "VACACIONES" && infoArea ? infoArea.totalColaboradores - (choques.length + 1) : null;
+              const choques = buscarChoques(rango.inicio, rango.fin, ausencias).filter(
+                (a) => a.colaboradorNombre !== s.colaboradorNombre
+              );
+
+              const disponiblesSiSeAprueba = infoArea ? infoArea.totalColaboradores - (choques.length + 1) : null;
 
               const bajaDelMinimo =
                 disponiblesSiSeAprueba !== null &&

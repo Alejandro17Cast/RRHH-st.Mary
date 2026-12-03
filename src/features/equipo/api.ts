@@ -39,6 +39,25 @@ export async function obtenerMiEquipo(miId: string): Promise<MiembroEquipo[]> {
   }));
 }
 
+function calcularRangoAusencia(
+  tipo: "VACACIONES" | "PERMISO",
+  fechaInicio: string | null,
+  fechaFin: string | null,
+  fechaPermiso: string | null,
+  duracion: string | null,
+  fechaRegreso: string | null
+): { inicio: string; fin: string } {
+  if (tipo === "VACACIONES") {
+    return { inicio: fechaInicio!, fin: fechaFin! };
+  }
+  if (duracion === "VARIOS_DIAS" && fechaRegreso) {
+    const regreso = new Date(fechaRegreso);
+    regreso.setDate(regreso.getDate() - 1);
+    return { inicio: fechaPermiso!, fin: regreso.toISOString().slice(0, 10) };
+  }
+  return { inicio: fechaPermiso!, fin: fechaPermiso! };
+}
+
 export type SolicitudPendienteEquipo = {
   id: string;
   colaboradorId: string;
@@ -49,6 +68,7 @@ export type SolicitudPendienteEquipo = {
   diasSolicitados: number | null;
   fechaPermiso: string | null;
   duracion: string | null;
+  fechaRegreso: string | null;
   motivoPermiso: string | null;
   observaciones: string | null;
   creadoEn: string;
@@ -58,7 +78,7 @@ export async function obtenerSolicitudesPendientesEquipo(): Promise<SolicitudPen
   const { data, error } = await supabase
     .from("solicitudes")
     .select(
-      "id, colaborador_id, tipo, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, duracion, motivo_permiso, observaciones, creado_en, colaboradores!solicitudes_colaborador_id_fkey(nombre)"
+      "id, colaborador_id, tipo, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, duracion, fecha_regreso, motivo_permiso, observaciones, creado_en, colaboradores!solicitudes_colaborador_id_fkey(nombre)"
     )
     .eq("estado", "PENDIENTE")
     .order("creado_en", { ascending: true });
@@ -76,6 +96,7 @@ export async function obtenerSolicitudesPendientesEquipo(): Promise<SolicitudPen
     diasSolicitados: s.dias_solicitados,
     fechaPermiso: s.fecha_permiso,
     duracion: s.duracion,
+    fechaRegreso: s.fecha_regreso,
     motivoPermiso: s.motivo_permiso,
     observaciones: s.observaciones,
     creadoEn: s.creado_en,
@@ -104,22 +125,32 @@ export type AusenciaEquipo = {
   fechaFin: string;
 };
 
-export async function obtenerVacacionesAprobadasEquipo(): Promise<AusenciaEquipo[]> {
+export async function obtenerAusenciasAprobadasEquipo(): Promise<AusenciaEquipo[]> {
   const { data, error } = await supabase
     .from("solicitudes")
-    .select("fecha_inicio, fecha_fin, colaboradores!solicitudes_colaborador_id_fkey(nombre)")
-    .eq("tipo", "VACACIONES")
+    .select(
+      "tipo, fecha_inicio, fecha_fin, fecha_permiso, duracion, fecha_regreso, colaboradores!solicitudes_colaborador_id_fkey(nombre)"
+    )
     .in("estado", ["APROBADA_AREA", "APROBADA"]);
 
   if (error) throw error;
 
-  return (data ?? []).map((s) => ({
-    colaboradorNombre:
-      unoDeRelacion(s.colaboradores as { nombre: string } | { nombre: string }[] | null)?.nombre ?? "—",
-    fechaInicio: s.fecha_inicio!,
-    fechaFin: s.fecha_fin!,
-  }));
+  return (data ?? []).map((s) => {
+    const nombre =
+      unoDeRelacion(s.colaboradores as { nombre: string } | { nombre: string }[] | null)?.nombre ?? "—";
+    const rango = calcularRangoAusencia(
+      s.tipo,
+      s.fecha_inicio,
+      s.fecha_fin,
+      s.fecha_permiso,
+      s.duracion,
+      s.fecha_regreso
+    );
+    return { colaboradorNombre: nombre, fechaInicio: rango.inicio, fechaFin: rango.fin };
+  });
 }
+
+export { calcularRangoAusencia };
 
 export function buscarChoques(fechaInicio: string, fechaFin: string, ausencias: AusenciaEquipo[]) {
   return ausencias.filter((a) => !(a.fechaFin < fechaInicio || a.fechaInicio > fechaFin));
