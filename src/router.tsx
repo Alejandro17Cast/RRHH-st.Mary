@@ -7,6 +7,10 @@ import { VacacionesPage } from "./features/vacaciones/pages/VacacionesPage";
 import { FormularioSolicitudPage } from "./features/formulario/pages/FormularioSolicitudPage";
 import { EquipoPage } from "./features/equipo/pages/EquipoPage";
 import { RRHHPage } from "./features/rrhh/pages/RRHHPage";
+import { ConfiguracionPage } from "./features/configuracion/pages/ConfiguracionPage";
+import { CalendarioColegioPage } from "./features/rrhh/pages/CalendarioColegioPage";
+import { DetalleColaboradorPage } from "./features/rrhh/pages/DetalleColaboradorPage";
+import { ReconocimientosPage } from "./features/reconocimientos/pages/ReconocimientosPage";
 
 export function AppRouter() {
   return (
@@ -23,8 +27,47 @@ export function AppRouter() {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/vacaciones" element={<VacacionesPage />} />
         <Route path="/solicitudes/nueva" element={<FormularioSolicitudPage />} />
-        <Route path="/equipo" element={<EquipoPage />} />
-        <Route path="/rrhh" element={<RRHHPage />} />
+        <Route
+          path="/equipo"
+          element={
+            <ProtectedRoute roles={["RRHH", "ENCARGADO_AREA"]}>
+              <EquipoPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/rrhh"
+          element={
+            <ProtectedRoute roles={["RRHH"]}>
+              <RRHHPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/configuracion"
+          element={
+            <ProtectedRoute roles={["RRHH"]}>
+              <ConfiguracionPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/calendario-colegio"
+          element={
+            <ProtectedRoute roles={["RRHH"]}>
+              <CalendarioColegioPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/colaboradores/:id"
+          element={
+            <ProtectedRoute roles={["RRHH"]}>
+              <DetalleColaboradorPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/reconocimientos" element={<ReconocimientosPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
