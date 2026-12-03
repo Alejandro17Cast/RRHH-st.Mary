@@ -5,6 +5,7 @@ import {
   obtenerMisSolicitudes,
   crearSolicitudVacaciones,
   crearSolicitudPermiso,
+  cancelarSolicitud,
   type PerfilSolicitud,
   type Solicitud,
   type DuracionPermiso,
@@ -40,6 +41,8 @@ const ESTADO_LABEL: Record<Solicitud["estado"], string> = {
   DISFRUTADA: "Disfrutada",
 };
 
+const ESTADOS_CANCELABLES: Solicitud["estado"][] = ["PENDIENTE", "APROBADA_AREA", "APROBADA"];
+
 type Tipo = "VACACIONES" | "PERMISO";
 
 export function FormularioSolicitudPage() {
@@ -48,6 +51,7 @@ export function FormularioSolicitudPage() {
   const [solicitudes, setSolicitudes] = useState<Solicitud[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [cancelandoId, setCancelandoId] = useState<string | null>(null);
 
   const [tipo, setTipo] = useState<Tipo>("VACACIONES");
   const [fechaInicio, setFechaInicio] = useState("");
@@ -67,31 +71,33 @@ export function FormularioSolicitudPage() {
   const [errorForm, setErrorForm] = useState("");
   const [confirmacion, setConfirmacion] = useState(false);
 
+  async function cargar(colaboradorId: string) {
+    try {
+      const [miPerfil, misSolicitudes] = await Promise.all([
+        obtenerMiPerfilSolicitud(colaboradorId),
+        obtenerMisSolicitudes(colaboradorId),
+      ]);
+      setPerfil(miPerfil);
+      setSolicitudes(misSolicitudes);
+    } catch {
+      setError("No se pudo cargar la información del formulario.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   useEffect(() => {
     const colaboradorId = session?.user.id;
     if (!colaboradorId) return;
 
     let cancelled = false;
 
-    async function cargar(id: string) {
-      try {
-        const [miPerfil, misSolicitudes] = await Promise.all([
-          obtenerMiPerfilSolicitud(id),
-          obtenerMisSolicitudes(id),
-        ]);
-
-        if (cancelled) return;
-        setPerfil(miPerfil);
-        setSolicitudes(misSolicitudes);
-      } catch {
-        if (cancelled) return;
-        setError("No se pudo cargar la información del formulario.");
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
+    async function cargarInicial(id: string) {
+      await cargar(id);
+      if (cancelled) return;
     }
 
-    void cargar(colaboradorId);
+    void cargarInicial(colaboradorId);
 
     return () => {
       cancelled = true;
@@ -161,14 +167,28 @@ export function FormularioSolicitudPage() {
         });
       }
 
-      const nuevasSolicitudes = await obtenerMisSolicitudes(colaboradorId);
-      setSolicitudes(nuevasSolicitudes);
+      await cargar(colaboradorId);
       limpiarFormulario();
       setConfirmacion(true);
     } catch {
       setErrorForm("No se pudo enviar la solicitud. Intenta de nuevo.");
     } finally {
       setEnviando(false);
+    }
+  }
+
+  async function handleCancelar(id: string) {
+    const colaboradorId = session?.user.id;
+    if (!colaboradorId) return;
+
+    setCancelandoId(id);
+    try {
+      await cancelarSolicitud(id);
+      await cargar(colaboradorId);
+    } catch {
+      setError("No se pudo cancelar la solicitud.");
+    } finally {
+      setCancelandoId(null);
     }
   }
 
@@ -369,6 +389,7 @@ export function FormularioSolicitudPage() {
                   <th>Fecha(s)</th>
                   <th>Detalle</th>
                   <th>Estado</th>
+                  <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -393,6 +414,18 @@ export function FormularioSolicitudPage() {
                       <span className={`formulario__badge formulario__badge--${s.estado.toLowerCase()}`}>
                         {ESTADO_LABEL[s.estado]}
                       </span>
+                    </td>
+                    <td>
+                      {ESTADOS_CANCELABLES.includes(s.estado) && (
+                        <button
+                          type="button"
+                          className="formulario__boton-cancelar"
+                          disabled={cancelandoId === s.id}
+                          onClick={() => handleCancelar(s.id)}
+                        >
+                          {cancelandoId === s.id ? "Cancelando…" : "Cancelar"}
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}

@@ -126,3 +126,7 @@ export async function crearSolicitudPermiso(input: {
 
   if (error) throw error;
 }
+export async function cancelarSolicitud(id: string) {
+  const { error } = await supabase.from("solicitudes").update({ estado: "CANCELADA" }).eq("id", id);
+  if (error) throw error;
+}

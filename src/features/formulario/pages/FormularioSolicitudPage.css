@@ -223,3 +223,17 @@
 .formulario__badge--rechazada { background: #fee2e2; color: #991b1b; }
 .formulario__badge--cancelada { background: #e5e7eb; color: #374151; }
 .formulario__badge--disfrutada { background: #cffafe; color: #155e75; }
+.formulario__boton-cancelar {
+  border: none;
+  background: #fee2e2;
+  color: #991b1b;
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.4rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.formulario__boton-cancelar:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
