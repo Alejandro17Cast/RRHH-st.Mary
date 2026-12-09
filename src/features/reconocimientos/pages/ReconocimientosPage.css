@@ -1,162 +1,462 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+/* ==========================================================================
+   ReconocimientosPage — misma línea visual que el resto del panel RRHH,
+   con las notas del muro estilo "sticky note" de colores.
+   ========================================================================== */
+
 .reconocimientos {
+  --rec-navy: var(--stm-navy, #123b6d);
+  --rec-green: var(--stm-green, #1f8a4c);
+
+  --rec-bg: var(--background, #f2f3f7);
+  --rec-card: #ffffff;
+  --rec-border: #edeef2;
+  --rec-text: #14181f;
+  --rec-muted: #868c98;
+
+  --rec-amber-ink: #92650a;
+  --rec-amber-soft: #fbedd3;
+  --rec-rose-ink: #a1322a;
+  --rec-rose-soft: #fbe3e1;
+
+  --rec-radius-lg: 1.25rem;
+  --rec-radius-md: 0.9rem;
+  --rec-radius-pill: 999px;
+  --rec-shadow: 0 1px 2px rgba(20, 24, 31, 0.04), 0 14px 32px -12px rgba(20, 24, 31, 0.14);
+
+  font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+  color: var(--rec-text);
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1.25rem;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 1.5rem clamp(1rem, 3vw, 2rem) 3rem;
+}
+
+.reconocimientos *,
+.reconocimientos *::before,
+.reconocimientos *::after {
+  box-sizing: border-box;
+}
+
+.reconocimientos__header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.reconocimientos__eyebrow {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--rec-muted);
 }
 
 .reconocimientos__titulo {
   margin: 0;
-  color: var(--stm-navy);
-  font-size: 1.25rem;
+  color: var(--rec-text);
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
 
+.reconocimientos__error {
+  background: var(--rec-rose-soft);
+  color: var(--rec-rose-ink);
+  padding: 0.75rem 1rem;
+  border-radius: var(--rec-radius-md);
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.reconocimientos__exito {
+  background: color-mix(in srgb, var(--rec-green) 14%, white);
+  color: color-mix(in srgb, var(--rec-green) 65%, black);
+  padding: 0.75rem 1rem;
+  border-radius: var(--rec-radius-md);
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   Pestañas
+   ========================================================================== */
+
+.reconocimientos__tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 0.3rem;
+  min-height: 2.75rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--rec-border);
+  scrollbar-width: thin;
+}
+
+.reconocimientos__tab {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.9rem 0.2rem;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--rec-muted);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.reconocimientos__tab:hover {
+  color: var(--rec-navy);
+  background: var(--rec-bg);
+  border-bottom-color: color-mix(in srgb, var(--rec-navy) 30%, var(--rec-border));
+}
+
+.reconocimientos__tab--activa {
+  color: var(--rec-navy);
+  background: color-mix(in srgb, var(--rec-navy) 7%, white);
+  border-bottom-color: var(--rec-navy);
+  font-weight: 700;
+}
+
+.reconocimientos__tab-contador {
+  background: var(--rec-navy);
+  color: white;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--rec-radius-pill);
+}
+
+.reconocimientos__tab:focus-visible {
+  outline: 2px solid var(--rec-navy);
+  outline-offset: -2px;
+}
+
+/* ==========================================================================
+   Secciones
+   ========================================================================== */
+
 .reconocimientos__seccion {
-  background: white;
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  padding: 1.25rem;
+  background: var(--rec-card);
+  border: 1px solid var(--rec-border);
+  border-radius: var(--rec-radius-lg);
+  padding: 1.5rem;
+  box-shadow: var(--rec-shadow);
 }
 
 .reconocimientos__seccion h2 {
   margin: 0 0 1rem;
   font-size: 1rem;
-  color: var(--stm-navy);
+  font-weight: 800;
+  color: var(--rec-text);
 }
+
+.reconocimientos__vacio {
+  color: var(--rec-muted);
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+/* ==========================================================================
+   Formulario
+   ========================================================================== */
 
 .reconocimientos__form {
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
+  gap: 1rem;
 }
 
 .reconocimientos__campo {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-  font-size: 0.85rem;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--rec-muted);
 }
 
 .reconocimientos__campo select,
 .reconocimientos__campo textarea {
-  padding: 0.6rem 0.75rem;
-  border-radius: 0.6rem;
-  border: 1px solid var(--border);
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--rec-radius-md);
+  border: 1px solid var(--rec-border);
+  background: var(--rec-bg);
   font-size: 0.9rem;
+  font-weight: 400;
   font-family: inherit;
+  color: var(--rec-text);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.reconocimientos__campo select:focus,
+.reconocimientos__campo textarea:focus {
+  outline: none;
+  background: #fff;
+  border-color: var(--rec-navy);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--rec-navy) 12%, transparent);
 }
 
 .reconocimientos__boton {
   align-self: flex-start;
   border: none;
-  background: var(--stm-green);
+  background: var(--rec-green);
   color: white;
-  padding: 0.65rem 1.25rem;
-  border-radius: 0.6rem;
-  font-weight: 600;
+  padding: 0.7rem 1.4rem;
+  border-radius: var(--rec-radius-pill);
+  font-weight: 700;
   font-size: 0.85rem;
+  font-family: inherit;
   cursor: pointer;
+  box-shadow: 0 8px 16px -8px color-mix(in srgb, var(--rec-green) 55%, transparent);
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.reconocimientos__boton:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
 }
 
 .reconocimientos__boton:disabled {
-  opacity: 0.6;
+  opacity: 0.5;
   cursor: default;
+  transform: none;
 }
+
+/* ==========================================================================
+   Selector de color e ícono (pestaña Redactar)
+   ========================================================================== */
+
+.reconocimientos__paleta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.reconocimientos__color {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(20, 24, 31, 0.08);
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.reconocimientos__color:hover {
+  transform: scale(1.1);
+}
+
+.reconocimientos__color--activo {
+  border-color: var(--rec-navy);
+  transform: scale(1.12);
+}
+
+.reconocimientos__iconos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.reconocimientos__icono-boton {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: var(--rec-radius-md);
+  border: 1px solid var(--rec-border);
+  background: var(--rec-card);
+  font-size: 1.2rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.reconocimientos__icono-boton:hover {
+  background: var(--rec-bg);
+}
+
+.reconocimientos__icono-boton--activo {
+  border-color: var(--rec-navy);
+  background: color-mix(in srgb, var(--rec-navy) 10%, white);
+  transform: scale(1.08);
+}
+
+/* ==========================================================================
+   Tarjetas del muro — estilo "sticky note"
+   ========================================================================== */
 
 .reconocimientos__muro {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.85rem;
 }
 
 .reconocimientos__tarjeta {
-  background: var(--background);
-  border-radius: 0.75rem;
-  padding: 1rem;
+  position: relative;
+  background: var(--rec-bg);
+  border-radius: var(--rec-radius-md);
+  padding: 1.1rem 1.25rem;
+  box-shadow: 0 6px 16px -8px rgba(20, 24, 31, 0.25);
+}
+
+.reconocimientos__muro .reconocimientos__tarjeta:nth-child(odd) {
+  transform: rotate(-1deg);
+}
+
+.reconocimientos__muro .reconocimientos__tarjeta:nth-child(even) {
+  transform: rotate(1deg);
+}
+
+.reconocimientos__muro .reconocimientos__tarjeta:hover {
+  transform: rotate(0deg) scale(1.02);
+  transition: transform 0.15s ease;
+}
+
+.reconocimientos__tarjeta-icono {
+  position: absolute;
+  top: -0.6rem;
+  right: 0.9rem;
+  font-size: 1.5rem;
+  background: white;
+  border-radius: 50%;
+  width: 2.2rem;
+  height: 2.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 8px rgba(20, 24, 31, 0.2);
+  transform: rotate(8deg);
+}
+
+.reconocimientos__tarjeta--previa {
+  max-width: 320px;
 }
 
 .reconocimientos__tarjeta-nombres {
-  margin: 0 0 0.35rem;
+  margin: 0 0 0.4rem;
   font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--stm-navy);
+  font-weight: 700;
+  color: var(--rec-navy);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
 }
 
 .reconocimientos__tarjeta-mensaje {
   margin: 0;
   font-size: 0.9rem;
+  line-height: 1.5;
 }
 
 .reconocimientos__tarjeta-fecha {
   display: block;
-  margin-top: 0.4rem;
+  margin-top: 0.5rem;
   font-size: 0.75rem;
-  color: var(--muted);
+  color: var(--rec-muted);
 }
 
-.reconocimientos__vacio {
-  color: var(--muted);
-  font-size: 0.85rem;
-  margin: 0;
-}
+/* ==========================================================================
+   Badges
+   ========================================================================== */
 
 .reconocimientos__badge {
-  display: inline-block;
-  padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-  font-size: 0.7rem;
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.65rem;
+  border-radius: var(--rec-radius-pill);
+  font-size: 0.68rem;
+  font-weight: 700;
   margin-left: 0.5rem;
 }
 
+.reconocimientos__badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
 .reconocimientos__badge--pendiente {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--rec-amber-soft);
+  color: var(--rec-amber-ink);
 }
 
 .reconocimientos__badge--aprobado {
-  background: #dcfce7;
-  color: #166534;
+  background: color-mix(in srgb, var(--rec-green) 16%, white);
+  color: color-mix(in srgb, var(--rec-green) 70%, black);
 }
 
 .reconocimientos__badge--rechazado {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--rec-rose-soft);
+  color: var(--rec-rose-ink);
 }
+
+/* ==========================================================================
+   Acciones de aprobación
+   ========================================================================== */
 
 .reconocimientos__acciones {
   display: flex;
   gap: 0.6rem;
-  margin-top: 0.6rem;
+  margin-top: 0.75rem;
 }
 
 .reconocimientos__boton-aprobar,
 .reconocimientos__boton-rechazar,
 .reconocimientos__boton-confirmar {
   border: none;
-  padding: 0.45rem 0.9rem;
-  border-radius: 0.5rem;
+  padding: 0.5rem 1.1rem;
+  border-radius: var(--rec-radius-pill);
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: 700;
+  font-family: inherit;
   cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease, background 0.12s ease;
 }
 
 .reconocimientos__boton-aprobar {
-  background: var(--stm-green);
+  background: var(--rec-green);
   color: white;
+  box-shadow: 0 8px 16px -8px color-mix(in srgb, var(--rec-green) 55%, transparent);
+}
+
+.reconocimientos__boton-aprobar:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
 }
 
 .reconocimientos__boton-rechazar {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--rec-rose-soft);
+  color: var(--rec-rose-ink);
+}
+
+.reconocimientos__boton-rechazar:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--rec-rose-soft) 70%, white);
 }
 
 .reconocimientos__boton-confirmar {
-  background: #991b1b;
+  background: var(--rec-rose-ink);
   color: white;
 }
 
 .reconocimientos__rechazo {
-  margin-top: 0.6rem;
+  margin-top: 0.75rem;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -164,26 +464,31 @@
 
 .reconocimientos__rechazo textarea {
   padding: 0.6rem 0.75rem;
-  border-radius: 0.6rem;
-  border: 1px solid var(--border);
+  border-radius: var(--rec-radius-md);
+  border: 1px solid var(--rec-border);
+  background: var(--rec-card);
   font-size: 0.85rem;
   font-family: inherit;
 }
 
-.reconocimientos__error {
-  background: #fee2e2;
-  color: #991b1b;
-  padding: 0.75rem 1rem;
-  border-radius: 0.75rem;
-  margin: 0;
-  font-size: 0.85rem;
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+  transform: none !important;
 }
 
-.reconocimientos__exito {
-  background: #dcfce7;
-  color: #166534;
-  padding: 0.75rem 1rem;
-  border-radius: 0.75rem;
-  margin: 0;
-  font-size: 0.85rem;
+/* ==========================================================================
+   Responsive
+   ========================================================================== */
+
+@media (max-width: 600px) {
+  .reconocimientos__acciones {
+    flex-wrap: wrap;
+  }
+
+  .reconocimientos__boton-aprobar,
+  .reconocimientos__boton-rechazar {
+    flex: 1;
+    text-align: center;
+  }
 }

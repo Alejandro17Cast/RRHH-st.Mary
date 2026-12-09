@@ -19,6 +19,19 @@ const ESTADO_LABEL: Record<Reconocimiento["estado"], string> = {
   RECHAZADO: "Rechazado",
 };
 
+const PALETA_COLORES: { valor: string; etiqueta: string }[] = [
+  { valor: "#fef3c7", etiqueta: "Amarillo" },
+  { valor: "#dcfce7", etiqueta: "Verde" },
+  { valor: "#dbeafe", etiqueta: "Azul" },
+  { valor: "#fce7f3", etiqueta: "Rosa" },
+  { valor: "#ede9fe", etiqueta: "Lavanda" },
+  { valor: "#ffe4e0", etiqueta: "Durazno" },
+];
+
+const ICONOS = ["⭐", "🎉", "👏", "💚", "🏆", "🙌", "💡", "❤️"];
+
+type Tab = "muro" | "redactar" | "mios" | "pendientes";
+
 function extraerMensaje(err: unknown, fallback: string): string {
   if (
     err &&
@@ -33,6 +46,9 @@ function extraerMensaje(err: unknown, fallback: string): string {
 
 export function ReconocimientosPage() {
   const { session, colaborador } = useSession();
+
+  const [tab, setTab] = useState<Tab>("muro");
+
   const [directorio, setDirectorio] = useState<ColaboradorDirectorio[]>([]);
   const [muro, setMuro] = useState<Reconocimiento[]>([]);
   const [mios, setMios] = useState<Reconocimiento[]>([]);
@@ -43,6 +59,8 @@ export function ReconocimientosPage() {
 
   const [destinatarioId, setDestinatarioId] = useState("");
   const [mensaje, setMensaje] = useState("");
+  const [color, setColor] = useState(PALETA_COLORES[0].valor);
+  const [icono, setIcono] = useState(ICONOS[0]);
   const [enviando, setEnviando] = useState(false);
 
   const [procesando, setProcesando] = useState<string | null>(null);
@@ -94,9 +112,11 @@ export function ReconocimientosPage() {
 
     setEnviando(true);
     try {
-      await crearReconocimiento(session!.user.id, destinatarioId, mensaje);
+      await crearReconocimiento(session!.user.id, destinatarioId, mensaje, color, icono);
       setDestinatarioId("");
       setMensaje("");
+      setColor(PALETA_COLORES[0].valor);
+      setIcono(ICONOS[0]);
       mostrarExito("Reconocimiento enviado. Queda pendiente de aprobación por RRHH.");
       await cargarTodo();
     } catch (err) {
@@ -144,44 +164,191 @@ export function ReconocimientosPage() {
 
   return (
     <main className="reconocimientos">
-      <h1 className="reconocimientos__titulo">Reconocimientos</h1>
+      <header className="reconocimientos__header">
+        <span className="reconocimientos__eyebrow">Cultura y clima</span>
+        <h1 className="reconocimientos__titulo">Reconocimientos</h1>
+      </header>
+
       {error && <p role="alert" className="reconocimientos__error">{error}</p>}
       {mensajeExito && <p role="status" className="reconocimientos__exito">{mensajeExito}</p>}
 
-      <section className="reconocimientos__seccion">
-        <h2>Redactar un reconocimiento</h2>
-        <form className="reconocimientos__form" onSubmit={handleCrear}>
-          <label className="reconocimientos__campo">
-            ¿A quién quieres reconocer?
-            <select value={destinatarioId} onChange={(e) => setDestinatarioId(e.target.value)} required>
-              <option value="">Selecciona a alguien</option>
-              {directorio
-                .filter((c) => c.id !== session?.user.id)
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nombre} — {c.areaNombre}
-                  </option>
-                ))}
-            </select>
-          </label>
-
-          <label className="reconocimientos__campo">
-            Mensaje
-            <textarea
-              value={mensaje}
-              onChange={(e) => setMensaje(e.target.value)}
-              rows={3}
-              placeholder="Escribe por qué quieres reconocer a esta persona..."
-            />
-          </label>
-
-          <button type="submit" className="reconocimientos__boton" disabled={enviando}>
-            {enviando ? "Enviando…" : "Enviar reconocimiento"}
+      <nav className="reconocimientos__tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "muro"}
+          className={`reconocimientos__tab ${tab === "muro" ? "reconocimientos__tab--activa" : ""}`}
+          onClick={() => setTab("muro")}
+        >
+          Muro
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "redactar"}
+          className={`reconocimientos__tab ${tab === "redactar" ? "reconocimientos__tab--activa" : ""}`}
+          onClick={() => setTab("redactar")}
+        >
+          Redactar
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "mios"}
+          className={`reconocimientos__tab ${tab === "mios" ? "reconocimientos__tab--activa" : ""}`}
+          onClick={() => setTab("mios")}
+        >
+          Mis reconocimientos
+        </button>
+        {esRRHH && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "pendientes"}
+            className={`reconocimientos__tab ${tab === "pendientes" ? "reconocimientos__tab--activa" : ""}`}
+            onClick={() => setTab("pendientes")}
+          >
+            Pendientes de aprobación
+            {pendientes.length > 0 && (
+              <span className="reconocimientos__tab-contador">{pendientes.length}</span>
+            )}
           </button>
-        </form>
-      </section>
+        )}
+      </nav>
 
-      {esRRHH && (
+      {tab === "muro" && (
+        <section className="reconocimientos__seccion">
+          <h2>Muro de reconocimientos</h2>
+          {muro.length === 0 ? (
+            <p className="reconocimientos__vacio">Todavía no hay reconocimientos públicos.</p>
+          ) : (
+            <div className="reconocimientos__muro">
+              {muro.map((r) => (
+                <div key={r.id} className="reconocimientos__tarjeta" style={{ background: r.color }}>
+                  <span className="reconocimientos__tarjeta-icono">{r.icono}</span>
+                  <p className="reconocimientos__tarjeta-nombres">
+                    {r.autorNombre} → {r.destinatarioNombre}
+                  </p>
+                  <p className="reconocimientos__tarjeta-mensaje">{r.mensaje}</p>
+                  <span className="reconocimientos__tarjeta-fecha">
+                    {new Date(r.creadoEn).toLocaleString("es-NI")}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === "redactar" && (
+        <section className="reconocimientos__seccion">
+          <h2>Redactar un reconocimiento</h2>
+          <form className="reconocimientos__form" onSubmit={handleCrear}>
+            <label className="reconocimientos__campo">
+              ¿A quién quieres reconocer?
+              <select value={destinatarioId} onChange={(e) => setDestinatarioId(e.target.value)} required>
+                <option value="">Selecciona a alguien</option>
+                {directorio
+                  .filter((c) => c.id !== session?.user.id)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nombre} — {c.areaNombre}
+                    </option>
+                  ))}
+              </select>
+            </label>
+
+            <label className="reconocimientos__campo">
+              Mensaje
+              <textarea
+                value={mensaje}
+                onChange={(e) => setMensaje(e.target.value)}
+                rows={3}
+                placeholder="Escribe por qué quieres reconocer a esta persona..."
+              />
+            </label>
+
+            <div className="reconocimientos__campo">
+              Color de la nota
+              <div className="reconocimientos__paleta">
+                {PALETA_COLORES.map((c) => (
+                  <button
+                    key={c.valor}
+                    type="button"
+                    className={`reconocimientos__color ${color === c.valor ? "reconocimientos__color--activo" : ""}`}
+                    style={{ background: c.valor }}
+                    title={c.etiqueta}
+                    aria-label={c.etiqueta}
+                    onClick={() => setColor(c.valor)}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="reconocimientos__campo">
+              Ícono
+              <div className="reconocimientos__iconos">
+                {ICONOS.map((i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    className={`reconocimientos__icono-boton ${icono === i ? "reconocimientos__icono-boton--activo" : ""}`}
+                    onClick={() => setIcono(i)}
+                  >
+                    {i}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="reconocimientos__campo">
+              Vista previa
+              <div className="reconocimientos__tarjeta reconocimientos__tarjeta--previa" style={{ background: color }}>
+                <span className="reconocimientos__tarjeta-icono">{icono}</span>
+                <p className="reconocimientos__tarjeta-nombres">
+                  Tú → {directorio.find((c) => c.id === destinatarioId)?.nombre ?? "..."}
+                </p>
+                <p className="reconocimientos__tarjeta-mensaje">
+                  {mensaje.trim() || "Así se verá tu nota en el muro."}
+                </p>
+              </div>
+            </div>
+
+            <button type="submit" className="reconocimientos__boton" disabled={enviando}>
+              {enviando ? "Enviando…" : "Enviar reconocimiento"}
+            </button>
+          </form>
+        </section>
+      )}
+
+      {tab === "mios" && (
+        <section className="reconocimientos__seccion">
+          <h2>Mis reconocimientos (enviados y recibidos)</h2>
+          {mios.length === 0 ? (
+            <p className="reconocimientos__vacio">Todavía no tienes reconocimientos.</p>
+          ) : (
+            <div className="reconocimientos__muro">
+              {mios.map((r) => (
+                <div key={r.id} className="reconocimientos__tarjeta" style={{ background: r.color }}>
+                  <span className="reconocimientos__tarjeta-icono">{r.icono}</span>
+                  <p className="reconocimientos__tarjeta-nombres">
+                    {r.autorNombre} → {r.destinatarioNombre}
+                    <span className={`reconocimientos__badge reconocimientos__badge--${r.estado.toLowerCase()}`}>
+                      {ESTADO_LABEL[r.estado]}
+                    </span>
+                  </p>
+                  <p className="reconocimientos__tarjeta-mensaje">{r.mensaje}</p>
+                  <span className="reconocimientos__tarjeta-fecha">
+                    {new Date(r.creadoEn).toLocaleString("es-NI")}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {esRRHH && tab === "pendientes" && (
         <section className="reconocimientos__seccion">
           <h2>Pendientes de aprobación</h2>
           {pendientes.length === 0 ? (
@@ -189,7 +356,8 @@ export function ReconocimientosPage() {
           ) : (
             <div className="reconocimientos__muro">
               {pendientes.map((r) => (
-                <div key={r.id} className="reconocimientos__tarjeta">
+                <div key={r.id} className="reconocimientos__tarjeta" style={{ background: r.color }}>
+                  <span className="reconocimientos__tarjeta-icono">{r.icono}</span>
                   <p className="reconocimientos__tarjeta-nombres">
                     {r.autorNombre} → {r.destinatarioNombre}
                   </p>
@@ -241,51 +409,6 @@ export function ReconocimientosPage() {
           )}
         </section>
       )}
-
-      <section className="reconocimientos__seccion">
-        <h2>Mis reconocimientos (enviados y recibidos)</h2>
-        {mios.length === 0 ? (
-          <p className="reconocimientos__vacio">Todavía no tienes reconocimientos.</p>
-        ) : (
-          <div className="reconocimientos__muro">
-            {mios.map((r) => (
-              <div key={r.id} className="reconocimientos__tarjeta">
-                <p className="reconocimientos__tarjeta-nombres">
-                  {r.autorNombre} → {r.destinatarioNombre}
-                  <span className={`reconocimientos__badge reconocimientos__badge--${r.estado.toLowerCase()}`}>
-                    {ESTADO_LABEL[r.estado]}
-                  </span>
-                </p>
-                <p className="reconocimientos__tarjeta-mensaje">{r.mensaje}</p>
-                <span className="reconocimientos__tarjeta-fecha">
-                  {new Date(r.creadoEn).toLocaleString("es-NI")}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="reconocimientos__seccion">
-        <h2>Muro de reconocimientos</h2>
-        {muro.length === 0 ? (
-          <p className="reconocimientos__vacio">Todavía no hay reconocimientos públicos.</p>
-        ) : (
-          <div className="reconocimientos__muro">
-            {muro.map((r) => (
-              <div key={r.id} className="reconocimientos__tarjeta">
-                <p className="reconocimientos__tarjeta-nombres">
-                  {r.autorNombre} → {r.destinatarioNombre}
-                </p>
-                <p className="reconocimientos__tarjeta-mensaje">{r.mensaje}</p>
-                <span className="reconocimientos__tarjeta-fecha">
-                  {new Date(r.creadoEn).toLocaleString("es-NI")}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
     </main>
   );
 }

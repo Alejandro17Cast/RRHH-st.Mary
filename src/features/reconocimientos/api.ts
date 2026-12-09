@@ -28,6 +28,8 @@ export type Reconocimiento = {
   autorNombre: string;
   destinatarioNombre: string;
   mensaje: string;
+  color: string;
+  icono: string;
   estado: EstadoReconocimiento;
   motivoRechazo: string | null;
   creadoEn: string;
@@ -36,6 +38,8 @@ export type Reconocimiento = {
 type FilaReconocimiento = {
   id: string;
   mensaje: string;
+  color: string;
+  icono: string;
   estado: EstadoReconocimiento;
   motivo_rechazo: string | null;
   creado_en: string;
@@ -49,6 +53,8 @@ function mapearReconocimiento(r: FilaReconocimiento): Reconocimiento {
     autorNombre: unoDeRelacion(r.autor)?.nombre ?? "—",
     destinatarioNombre: unoDeRelacion(r.destinatario)?.nombre ?? "—",
     mensaje: r.mensaje,
+    color: r.color,
+    icono: r.icono,
     estado: r.estado,
     motivoRechazo: r.motivo_rechazo,
     creadoEn: r.creado_en,
@@ -56,7 +62,7 @@ function mapearReconocimiento(r: FilaReconocimiento): Reconocimiento {
 }
 
 const SELECT_BASE =
-  "id, mensaje, estado, motivo_rechazo, creado_en, autor:autor_id(nombre), destinatario:destinatario_id(nombre)";
+  "id, mensaje, color, icono, estado, motivo_rechazo, creado_en, autor:autor_id(nombre), destinatario:destinatario_id(nombre)";
 
 export async function obtenerMuroAprobados(): Promise<Reconocimiento[]> {
   const { data, error } = await supabase
@@ -78,11 +84,19 @@ export async function obtenerMisReconocimientos(miId: string): Promise<Reconocim
   return (data ?? []).map(mapearReconocimiento);
 }
 
-export async function crearReconocimiento(autorId: string, destinatarioId: string, mensaje: string) {
+export async function crearReconocimiento(
+  autorId: string,
+  destinatarioId: string,
+  mensaje: string,
+  color: string,
+  icono: string
+) {
   const { error } = await supabase.from("reconocimientos").insert({
     autor_id: autorId,
     destinatario_id: destinatarioId,
     mensaje,
+    color,
+    icono,
   });
   if (error) throw error;
 }
