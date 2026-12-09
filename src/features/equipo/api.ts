@@ -10,9 +10,39 @@ export type MiembroEquipo = {
 };
 
 export async function obtenerMiEquipo(miId: string): Promise<MiembroEquipo[]> {
+  const { data: yo, error: errorYo } = await supabase
+    .from("colaboradores")
+    .select("area_id")
+    .eq("id", miId)
+    .single();
+
+  if (errorYo) throw errorYo;
+
+  const hoy = new Date().toISOString().slice(0, 10);
+  const { data: delegacionesActivas, error: errorDeleg } = await supabase
+    .from("delegaciones_aprobacion")
+    .select("area_id")
+    .eq("delegado_id", miId)
+    .lte("fecha_inicio", hoy)
+    .gte("fecha_fin", hoy);
+
+  if (errorDeleg) throw errorDeleg;
+
+  const areaIds = Array.from(
+    new Set(
+      [yo.area_id, ...(delegacionesActivas ?? []).map((d) => d.area_id)].filter(
+        (id): id is string => Boolean(id)
+      )
+    )
+  );
+
+  if (areaIds.length === 0) return [];
+
   const { data: colaboradores, error } = await supabase
     .from("colaboradores")
     .select("id, nombre, codigo, tipos_personal(nombre)")
+    .in("area_id", areaIds)
+    .eq("activo", true)
     .neq("id", miId);
 
   if (error) throw error;

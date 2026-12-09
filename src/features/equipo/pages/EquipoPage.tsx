@@ -28,12 +28,18 @@ const DURACION_LABEL: Record<string, string> = {
   VARIOS_DIAS: "Varios días",
 };
 
+type Tab = "equipo" | "calendario" | "solicitudes" | "delegaciones";
+
 function seSolapan(aInicio: string, aFin: string, bInicio: string, bFin: string) {
   return !(aFin < bInicio || aInicio > bFin);
 }
 
 export function EquipoPage() {
-  const { session } = useSession();
+  const { session, colaborador } = useSession();
+  const esRRHH = colaborador?.rol === "RRHH";
+
+  const [tab, setTab] = useState<Tab>("equipo");
+
   const [equipo, setEquipo] = useState<MiembroEquipo[]>([]);
   const [pendientes, setPendientes] = useState<SolicitudPendienteEquipo[]>([]);
   const [ausencias, setAusencias] = useState<AusenciaEquipo[]>([]);
@@ -76,6 +82,12 @@ export function EquipoPage() {
     if (!session?.user.id) return;
     void cargarTodo();
   }, [session?.user.id]);
+
+  useEffect(() => {
+    if (esRRHH && tab === "solicitudes") {
+      setTab("equipo");
+    }
+  }, [esRRHH, tab]);
 
   async function handleAprobar(id: string) {
     setProcesando(id);
@@ -175,243 +187,302 @@ export function EquipoPage() {
 
   return (
     <main className="equipo">
+      <header className="equipo__header">
+        <span className="equipo__eyebrow">Encargado de área</span>
+        <h1 className="equipo__titulo">Mi equipo</h1>
+      </header>
+
       {error && <p role="alert" className="equipo__error">{error}</p>}
 
-      <section className="equipo__seccion">
-        <h1 className="equipo__titulo">Mi equipo</h1>
-
-        {equipo.length === 0 ? (
-          <p className="equipo__vacio">No tienes colaboradores asignados a tu área todavía.</p>
-        ) : (
-          <div className="equipo__tabla-wrap">
-            <table className="equipo__tabla">
-              <thead>
-                <tr>
-                  <th>Código</th>
-                  <th>Nombre</th>
-                  <th>Tipo de personal</th>
-                  <th>Saldo</th>
-                </tr>
-              </thead>
-              <tbody>
-                {equipo.map((m) => (
-                  <tr key={m.id}>
-                    <td>{m.codigo}</td>
-                    <td>{m.nombre}</td>
-                    <td>{m.tipoPersonalNombre}</td>
-                    <td className={m.saldo < 0 ? "equipo__saldo--negativo" : ""}>{formatDias(m.saldo)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+      <nav className="equipo__tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          data-icon="☰"
+          aria-selected={tab === "equipo"}
+          className={`equipo__tab ${tab === "equipo" ? "equipo__tab--activa" : ""}`}
+          onClick={() => setTab("equipo")}
+        >
+          Mi equipo
+        </button>
+        <button
+          type="button"
+          role="tab"
+          data-icon="▦"
+          aria-selected={tab === "calendario"}
+          className={`equipo__tab ${tab === "calendario" ? "equipo__tab--activa" : ""}`}
+          onClick={() => setTab("calendario")}
+        >
+          Calendario del área
+        </button>
+        {!esRRHH && (
+          <button
+            type="button"
+            role="tab"
+            data-icon="✓"
+            aria-selected={tab === "solicitudes"}
+            className={`equipo__tab ${tab === "solicitudes" ? "equipo__tab--activa" : ""}`}
+            onClick={() => setTab("solicitudes")}
+          >
+            Solicitudes pendientes
+            {pendientes.length > 0 && <span className="equipo__tab-contador">{pendientes.length}</span>}
+          </button>
         )}
-      </section>
+        <button
+          type="button"
+          role="tab"
+          data-icon="⇄"
+          aria-selected={tab === "delegaciones"}
+          className={`equipo__tab ${tab === "delegaciones" ? "equipo__tab--activa" : ""}`}
+          onClick={() => setTab("delegaciones")}
+        >
+          Delegar aprobación
+        </button>
+      </nav>
 
-      <section className="equipo__seccion">
-        <h2 className="equipo__subtitulo">Calendario del área</h2>
-        <div className="equipo__calendario-grid">
-          <div className="equipo__calendario-bloque">
-            <h3>Hoy</h3>
-            {fueraHoy.length === 0 ? (
-              <p className="equipo__vacio">Nadie fuera hoy.</p>
-            ) : (
-              <ul>
-                {fueraHoy.map((a, i) => (
-                  <li key={i}>{a.colaboradorNombre}</li>
-                ))}
-              </ul>
-            )}
+      {tab === "equipo" && (
+        <section className="equipo__seccion">
+          <h2 className="equipo__subtitulo">Colaboradores de tu área</h2>
+
+          {equipo.length === 0 ? (
+            <p className="equipo__vacio">No tienes colaboradores asignados a tu área todavía.</p>
+          ) : (
+            <div className="equipo__tabla-wrap">
+              <table className="equipo__tabla">
+                <thead>
+                  <tr>
+                    <th>Código</th>
+                    <th>Nombre</th>
+                    <th>Tipo de personal</th>
+                    <th>Saldo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {equipo.map((m) => (
+                    <tr key={m.id}>
+                      <td>{m.codigo}</td>
+                      <td>{m.nombre}</td>
+                      <td>{m.tipoPersonalNombre}</td>
+                      <td className={m.saldo < 0 ? "equipo__saldo--negativo" : ""}>{formatDias(m.saldo)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === "calendario" && (
+        <section className="equipo__seccion">
+          <h2 className="equipo__subtitulo">Calendario del área</h2>
+          <div className="equipo__calendario-grid">
+            <div className="equipo__calendario-bloque">
+              <h3>Hoy</h3>
+              {fueraHoy.length === 0 ? (
+                <p className="equipo__vacio">Nadie fuera hoy.</p>
+              ) : (
+                <ul>
+                  {fueraHoy.map((a, i) => (
+                    <li key={i}>{a.colaboradorNombre}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="equipo__calendario-bloque">
+              <h3>Esta semana</h3>
+              {fueraSemana.length === 0 ? (
+                <p className="equipo__vacio">Nadie fuera esta semana.</p>
+              ) : (
+                <ul>
+                  {fueraSemana.map((a, i) => (
+                    <li key={i}>
+                      {a.colaboradorNombre} ({new Date(a.fechaInicio).toLocaleDateString("es-NI")} -{" "}
+                      {new Date(a.fechaFin).toLocaleDateString("es-NI")})
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="equipo__calendario-bloque">
+              <h3>Este mes</h3>
+              {fueraMes.length === 0 ? (
+                <p className="equipo__vacio">Nadie fuera este mes.</p>
+              ) : (
+                <ul>
+                  {fueraMes.map((a, i) => (
+                    <li key={i}>
+                      {a.colaboradorNombre} ({new Date(a.fechaInicio).toLocaleDateString("es-NI")} -{" "}
+                      {new Date(a.fechaFin).toLocaleDateString("es-NI")})
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
+        </section>
+      )}
 
-          <div className="equipo__calendario-bloque">
-            <h3>Esta semana</h3>
-            {fueraSemana.length === 0 ? (
-              <p className="equipo__vacio">Nadie fuera esta semana.</p>
-            ) : (
-              <ul>
-                {fueraSemana.map((a, i) => (
-                  <li key={i}>
-                    {a.colaboradorNombre} ({new Date(a.fechaInicio).toLocaleDateString("es-NI")} -{" "}
-                    {new Date(a.fechaFin).toLocaleDateString("es-NI")})
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+      {!esRRHH && tab === "solicitudes" && (
+        <section className="equipo__seccion">
+          <h2 className="equipo__subtitulo">Solicitudes pendientes de tu equipo</h2>
 
-          <div className="equipo__calendario-bloque">
-            <h3>Este mes</h3>
-            {fueraMes.length === 0 ? (
-              <p className="equipo__vacio">Nadie fuera este mes.</p>
-            ) : (
-              <ul>
-                {fueraMes.map((a, i) => (
-                  <li key={i}>
-                    {a.colaboradorNombre} ({new Date(a.fechaInicio).toLocaleDateString("es-NI")} -{" "}
-                    {new Date(a.fechaFin).toLocaleDateString("es-NI")})
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      </section>
+          {pendientes.length === 0 ? (
+            <p className="equipo__vacio">No hay solicitudes pendientes de revisión.</p>
+          ) : (
+            <div className="equipo__lista">
+              {pendientes.map((s) => {
+                const rango = calcularRangoAusencia(
+                  s.tipo,
+                  s.fechaInicio,
+                  s.fechaFin,
+                  s.fechaPermiso,
+                  s.duracion,
+                  s.fechaRegreso
+                );
 
-      <section className="equipo__seccion">
-        <h2 className="equipo__subtitulo">Solicitudes pendientes de tu equipo</h2>
+                const choques = buscarChoques(rango.inicio, rango.fin, ausencias).filter(
+                  (a) => a.colaboradorNombre !== s.colaboradorNombre
+                );
 
-        {pendientes.length === 0 ? (
-          <p className="equipo__vacio">No hay solicitudes pendientes de revisión.</p>
-        ) : (
-          <div className="equipo__lista">
-            {pendientes.map((s) => {
-              const rango = calcularRangoAusencia(
-                s.tipo,
-                s.fechaInicio,
-                s.fechaFin,
-                s.fechaPermiso,
-                s.duracion,
-                s.fechaRegreso
-              );
+                const disponiblesSiSeAprueba = infoArea ? infoArea.totalColaboradores - (choques.length + 1) : null;
 
-              const choques = buscarChoques(rango.inicio, rango.fin, ausencias).filter(
-                (a) => a.colaboradorNombre !== s.colaboradorNombre
-              );
+                const bajaDelMinimo =
+                  disponiblesSiSeAprueba !== null &&
+                  infoArea !== null &&
+                  infoArea.minimoPersonal !== null &&
+                  disponiblesSiSeAprueba < infoArea.minimoPersonal;
 
-              const disponiblesSiSeAprueba = infoArea ? infoArea.totalColaboradores - (choques.length + 1) : null;
-
-              const bajaDelMinimo =
-                disponiblesSiSeAprueba !== null &&
-                infoArea !== null &&
-                infoArea.minimoPersonal !== null &&
-                disponiblesSiSeAprueba < infoArea.minimoPersonal;
-
-              return (
-                <div key={s.id} className="equipo__solicitud">
-                  <div className="equipo__solicitud-info">
-                    <p className="equipo__solicitud-nombre">{s.colaboradorNombre}</p>
-                    <p className="equipo__solicitud-detalle">
-                      {s.tipo === "VACACIONES"
-                        ? `Vacaciones: ${new Date(s.fechaInicio!).toLocaleDateString("es-NI")} al ${new Date(
-                            s.fechaFin!
-                          ).toLocaleDateString("es-NI")} (${formatDias(s.diasSolicitados ?? 0)} días)`
-                        : `Permiso: ${new Date(s.fechaPermiso!).toLocaleDateString("es-NI")} · ${
-                            DURACION_LABEL[s.duracion ?? ""] ?? s.duracion
-                          }`}
-                    </p>
-                    {s.observaciones && <p className="equipo__solicitud-obs">{s.observaciones}</p>}
-
-                    {choques.length > 0 && (
-                      <p className="equipo__choque">
-                        ⚠ También fuera en esas fechas: {choques.map((c) => c.colaboradorNombre).join(", ")}
+                return (
+                  <div key={s.id} className="equipo__solicitud">
+                    <div className="equipo__solicitud-info">
+                      <p className="equipo__solicitud-nombre">{s.colaboradorNombre}</p>
+                      <p className="equipo__solicitud-detalle">
+                        {s.tipo === "VACACIONES"
+                          ? `Vacaciones: ${new Date(s.fechaInicio!).toLocaleDateString("es-NI")} al ${new Date(
+                              s.fechaFin!
+                            ).toLocaleDateString("es-NI")} (${formatDias(s.diasSolicitados ?? 0)} días)`
+                          : `Permiso: ${new Date(s.fechaPermiso!).toLocaleDateString("es-NI")} · ${
+                              DURACION_LABEL[s.duracion ?? ""] ?? s.duracion
+                            }`}
                       </p>
-                    )}
+                      {s.observaciones && <p className="equipo__solicitud-obs">{s.observaciones}</p>}
 
-                    {bajaDelMinimo && (
-                      <p className="equipo__minimo-alerta">
-                        ⚠ Si apruebas esto, el área quedaría con {disponiblesSiSeAprueba} persona(s)
-                        disponible(s), por debajo del mínimo de {infoArea!.minimoPersonal}.
-                      </p>
-                    )}
-                  </div>
+                      {choques.length > 0 && (
+                        <p className="equipo__choque">
+                          ⚠ También fuera en esas fechas: {choques.map((c) => c.colaboradorNombre).join(", ")}
+                        </p>
+                      )}
 
-                  <div className="equipo__solicitud-acciones">
-                    <button
-                      type="button"
-                      className="equipo__boton-aprobar"
-                      disabled={procesando === s.id}
-                      onClick={() => handleAprobar(s.id)}
-                    >
-                      Aprobar
-                    </button>
-                    <button
-                      type="button"
-                      className="equipo__boton-rechazar"
-                      disabled={procesando === s.id}
-                      onClick={() => setRechazoAbiertoId(rechazoAbiertoId === s.id ? null : s.id)}
-                    >
-                      Rechazar
-                    </button>
-                  </div>
+                      {bajaDelMinimo && (
+                        <p className="equipo__minimo-alerta">
+                          ⚠ Si apruebas esto, el área quedaría con {disponiblesSiSeAprueba} persona(s)
+                          disponible(s), por debajo del mínimo de {infoArea!.minimoPersonal}.
+                        </p>
+                      )}
+                    </div>
 
-                  {rechazoAbiertoId === s.id && (
-                    <div className="equipo__rechazo">
-                      <textarea
-                        placeholder="Motivo del rechazo (obligatorio)"
-                        value={motivoRechazo}
-                        onChange={(e) => setMotivoRechazo(e.target.value)}
-                        rows={2}
-                      />
+                    <div className="equipo__solicitud-acciones">
                       <button
                         type="button"
-                        className="equipo__boton-confirmar-rechazo"
+                        className="equipo__boton-aprobar"
                         disabled={procesando === s.id}
-                        onClick={() => handleRechazar(s.id)}
+                        onClick={() => handleAprobar(s.id)}
                       >
-                        Confirmar rechazo
+                        Aprobar
+                      </button>
+                      <button
+                        type="button"
+                        className="equipo__boton-rechazar"
+                        disabled={procesando === s.id}
+                        onClick={() => setRechazoAbiertoId(rechazoAbiertoId === s.id ? null : s.id)}
+                      >
+                        Rechazar
                       </button>
                     </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
 
-      <section className="equipo__seccion">
-        <h2 className="equipo__subtitulo">Delegar aprobación</h2>
+                    {rechazoAbiertoId === s.id && (
+                      <div className="equipo__rechazo">
+                        <textarea
+                          placeholder="Motivo del rechazo (obligatorio)"
+                          value={motivoRechazo}
+                          onChange={(e) => setMotivoRechazo(e.target.value)}
+                          rows={2}
+                        />
+                        <button
+                          type="button"
+                          className="equipo__boton-confirmar-rechazo"
+                          disabled={procesando === s.id}
+                          onClick={() => handleRechazar(s.id)}
+                        >
+                          Confirmar rechazo
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
-        <form className="equipo__delegacion-form" onSubmit={handleCrearDelegacion}>
-          <label className="equipo__campo">
-            Suplente
-            <select value={delegadoId} onChange={(e) => setDelegadoId(e.target.value)} required>
-              <option value="">Selecciona a alguien de tu equipo</option>
-              {equipo.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.nombre}
-                </option>
+      {tab === "delegaciones" && (
+        <section className="equipo__seccion">
+          <h2 className="equipo__subtitulo">Delegar aprobación</h2>
+
+          <form className="equipo__delegacion-form" onSubmit={handleCrearDelegacion}>
+            <label className="equipo__campo">
+              Suplente
+              <select value={delegadoId} onChange={(e) => setDelegadoId(e.target.value)} required>
+                <option value="">Selecciona a alguien de tu equipo</option>
+                {equipo.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.nombre}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="equipo__campo">
+              Desde
+              <input
+                type="date"
+                required
+                value={delegacionInicio}
+                onChange={(e) => setDelegacionInicio(e.target.value)}
+              />
+            </label>
+
+            <label className="equipo__campo">
+              Hasta
+              <input type="date" required value={delegacionFin} onChange={(e) => setDelegacionFin(e.target.value)} />
+            </label>
+
+            <button type="submit" className="equipo__boton-aprobar" disabled={enviandoDelegacion}>
+              {enviandoDelegacion ? "Guardando…" : "Delegar"}
+            </button>
+          </form>
+
+          {delegaciones.length === 0 ? (
+            <p className="equipo__vacio">No has delegado tu aprobación a nadie.</p>
+          ) : (
+            <ul className="equipo__delegaciones-lista">
+              {delegaciones.map((d) => (
+                <li key={d.id}>
+                  {d.delegadoNombre}: {new Date(d.fechaInicio).toLocaleDateString("es-NI")} -{" "}
+                  {new Date(d.fechaFin).toLocaleDateString("es-NI")}
+                  <button type="button" onClick={() => handleEliminarDelegacion(d.id)}>
+                    Eliminar
+                  </button>
+                </li>
               ))}
-            </select>
-          </label>
-
-          <label className="equipo__campo">
-            Desde
-            <input
-              type="date"
-              required
-              value={delegacionInicio}
-              onChange={(e) => setDelegacionInicio(e.target.value)}
-            />
-          </label>
-
-          <label className="equipo__campo">
-            Hasta
-            <input type="date" required value={delegacionFin} onChange={(e) => setDelegacionFin(e.target.value)} />
-          </label>
-
-          <button type="submit" className="equipo__boton-aprobar" disabled={enviandoDelegacion}>
-            {enviandoDelegacion ? "Guardando…" : "Delegar"}
-          </button>
-        </form>
-
-        {delegaciones.length === 0 ? (
-          <p className="equipo__vacio">No has delegado tu aprobación a nadie.</p>
-        ) : (
-          <ul className="equipo__delegaciones-lista">
-            {delegaciones.map((d) => (
-              <li key={d.id}>
-                {d.delegadoNombre}: {new Date(d.fechaInicio).toLocaleDateString("es-NI")} -{" "}
-                {new Date(d.fechaFin).toLocaleDateString("es-NI")}
-                <button type="button" onClick={() => handleEliminarDelegacion(d.id)}>
-                  Eliminar
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+            </ul>
+          )}
+        </section>
+      )}
     </main>
   );
 }

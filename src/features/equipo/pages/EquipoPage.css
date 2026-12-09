@@ -1,45 +1,101 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+/* ==========================================================================
+   EquipoPage — misma línea visual que Vacaciones/Formulario/RRHH:
+   fondo suave + tarjetas blancas con sombra difusa + píldoras de color.
+   ========================================================================== */
+
 .equipo {
+  --e-navy: var(--stm-navy, #123b6d);
+  --e-green: var(--stm-green, #1f8a4c);
+
+  --e-bg: var(--background, #f2f3f7);
+  --e-card: #ffffff;
+  --e-border: #edeef2;
+  --e-text: #14181f;
+  --e-muted: #868c98;
+
+  --e-amber-ink: #92650a;
+  --e-amber-soft: #fbedd3;
+  --e-rose-ink: #a1322a;
+  --e-rose-soft: #fbe3e1;
+
+  --e-radius-lg: 1.25rem;
+  --e-radius-md: 0.9rem;
+  --e-radius-pill: 999px;
+  --e-shadow: 0 1px 2px rgba(20, 24, 31, 0.04), 0 14px 32px -12px rgba(20, 24, 31, 0.14);
+
+  font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+  color: var(--e-text);
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1.25rem;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1.5rem clamp(1rem, 3vw, 2rem) 3rem;
+}
+
+.equipo *,
+.equipo *::before,
+.equipo *::after {
+  box-sizing: border-box;
 }
 
 .equipo__error {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--e-rose-soft);
+  color: var(--e-rose-ink);
   padding: 0.75rem 1rem;
-  border-radius: 0.75rem;
+  border-radius: var(--e-radius-md);
   margin: 0;
   font-size: 0.85rem;
+  font-weight: 600;
 }
 
+/* ==========================================================================
+   Secciones
+   ========================================================================== */
+
 .equipo__seccion {
-  background: white;
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  padding: 1.25rem;
+  background: var(--e-card);
+  border: 1px solid var(--e-border);
+  border-radius: var(--e-radius-lg);
+  padding: 1.5rem;
+  box-shadow: var(--e-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
 }
 
 .equipo__titulo {
-  margin: 0 0 1rem;
-  color: var(--stm-navy);
-  font-size: 1.1rem;
+  margin: 0;
+  color: var(--e-text);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
 
 .equipo__subtitulo {
-  margin: 0 0 1rem;
-  color: var(--stm-navy);
+  margin: 0;
+  color: var(--e-text);
   font-size: 1rem;
+  font-weight: 700;
 }
 
 .equipo__vacio {
-  color: var(--muted);
+  color: var(--e-muted);
   font-size: 0.9rem;
   margin: 0;
 }
 
+/* ==========================================================================
+   Tabla
+   ========================================================================== */
+
 .equipo__tabla-wrap {
+  overflow: hidden;
   overflow-x: auto;
+  border-radius: var(--e-radius-md);
+  border: 1px solid var(--e-border);
 }
 
 .equipo__tabla {
@@ -52,19 +108,35 @@
 .equipo__tabla td {
   padding: 0.75rem 1rem;
   text-align: left;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--e-border);
   font-size: 0.85rem;
 }
 
 .equipo__tabla th {
-  background: #f1f2f5;
-  color: var(--muted);
-  font-weight: 600;
+  background: var(--e-bg);
+  color: var(--e-muted);
+  font-weight: 700;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.equipo__tabla tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.equipo__tabla tbody tr:hover {
+  background: var(--e-bg);
 }
 
 .equipo__saldo--negativo {
-  color: #b91c1c;
+  color: var(--e-rose-ink);
+  font-weight: 700;
 }
+
+/* ==========================================================================
+   Lista de solicitudes
+   ========================================================================== */
 
 .equipo__lista {
   display: flex;
@@ -73,9 +145,9 @@
 }
 
 .equipo__solicitud {
-  border: 1px solid var(--border);
-  border-radius: 0.85rem;
-  padding: 1rem;
+  border: 1px solid var(--e-border);
+  border-radius: var(--e-radius-md);
+  padding: 1.1rem 1.25rem;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -84,13 +156,13 @@
 .equipo__solicitud-info {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.3rem;
 }
 
 .equipo__solicitud-nombre {
   margin: 0;
-  font-weight: 600;
-  font-size: 0.9rem;
+  font-weight: 700;
+  font-size: 0.92rem;
 }
 
 .equipo__solicitud-detalle {
@@ -101,16 +173,17 @@
 .equipo__solicitud-obs {
   margin: 0;
   font-size: 0.8rem;
-  color: var(--muted);
+  color: var(--e-muted);
 }
 
 .equipo__choque {
   margin: 0;
   font-size: 0.8rem;
-  color: #92400e;
-  background: #fef3c7;
-  padding: 0.4rem 0.6rem;
-  border-radius: 0.5rem;
+  font-weight: 600;
+  color: var(--e-amber-ink);
+  background: var(--e-amber-soft);
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--e-radius-md);
 }
 
 .equipo__solicitud-acciones {
@@ -118,25 +191,41 @@
   gap: 0.6rem;
 }
 
+/* ==========================================================================
+   Botones
+   ========================================================================== */
+
 .equipo__boton-aprobar,
 .equipo__boton-rechazar,
 .equipo__boton-confirmar-rechazo {
   border: none;
-  padding: 0.5rem 1rem;
-  border-radius: 0.5rem;
+  padding: 0.55rem 1.1rem;
+  border-radius: var(--e-radius-pill);
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.12s ease, filter 0.12s ease, background 0.12s ease;
 }
 
 .equipo__boton-aprobar {
-  background: var(--stm-green);
+  background: var(--e-green);
   color: white;
+  box-shadow: 0 8px 16px -8px color-mix(in srgb, var(--e-green) 55%, transparent);
+}
+
+.equipo__boton-aprobar:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
 }
 
 .equipo__boton-rechazar {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--e-rose-soft);
+  color: var(--e-rose-ink);
+}
+
+.equipo__boton-rechazar:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--e-rose-soft) 70%, white);
 }
 
 .equipo__rechazo {
@@ -147,22 +236,29 @@
 
 .equipo__rechazo textarea {
   padding: 0.6rem 0.75rem;
-  border-radius: 0.6rem;
-  border: 1px solid var(--border);
+  border-radius: var(--e-radius-md);
+  border: 1px solid var(--e-border);
   font-size: 0.85rem;
   font-family: inherit;
+  background: var(--e-bg);
 }
 
 .equipo__boton-confirmar-rechazo {
   align-self: flex-start;
-  background: #991b1b;
+  background: var(--e-rose-ink);
   color: white;
 }
 
 button:disabled {
-  opacity: 0.6;
+  opacity: 0.55;
   cursor: default;
+  transform: none !important;
 }
+
+/* ==========================================================================
+   Calendario del equipo
+   ========================================================================== */
+
 .equipo__calendario-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -170,15 +266,16 @@ button:disabled {
 }
 
 .equipo__calendario-bloque {
-  background: var(--background);
-  border-radius: 0.75rem;
-  padding: 0.85rem 1rem;
+  background: var(--e-bg);
+  border-radius: var(--e-radius-md);
+  padding: 1rem 1.1rem;
 }
 
 .equipo__calendario-bloque h3 {
-  margin: 0 0 0.5rem;
-  font-size: 0.85rem;
-  color: var(--stm-navy);
+  margin: 0 0 0.6rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--e-navy);
 }
 
 .equipo__calendario-bloque ul {
@@ -187,37 +284,57 @@ button:disabled {
   font-size: 0.8rem;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.3rem;
 }
+
 .equipo__minimo-alerta {
   margin: 0;
   font-size: 0.8rem;
-  color: #991b1b;
-  background: #fee2e2;
-  padding: 0.4rem 0.6rem;
-  border-radius: 0.5rem;
+  font-weight: 600;
+  color: var(--e-rose-ink);
+  background: var(--e-rose-soft);
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--e-radius-md);
 }
+
+/* ==========================================================================
+   Delegaciones
+   ========================================================================== */
+
 .equipo__delegacion-form {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
+  gap: 1.1rem;
   align-items: flex-end;
-  margin-bottom: 1rem;
 }
 
 .equipo__campo {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-  font-size: 0.85rem;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--e-muted);
 }
 
 .equipo__campo select,
 .equipo__campo input {
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--border);
-  font-size: 0.85rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--e-radius-md);
+  border: 1px solid var(--e-border);
+  background: var(--e-bg);
+  font-size: 0.88rem;
+  font-weight: 400;
+  font-family: inherit;
+  color: var(--e-text);
+}
+
+.equipo__campo select:focus,
+.equipo__campo input:focus {
+  outline: none;
+  background: #fff;
+  border-color: var(--e-navy);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--e-navy) 12%, transparent);
 }
 
 .equipo__delegaciones-lista {
@@ -234,68 +351,115 @@ button:disabled {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: var(--background);
-  padding: 0.6rem 0.85rem;
-  border-radius: 0.6rem;
-}
-
-.equipo__delegaciones-lista button {
-  border: none;
-  background: #fee2e2;
-  color: #991b1b;
-  padding: 0.3rem 0.7rem;
-  border-radius: 0.4rem;
-  font-size: 0.75rem;
-  cursor: pointer;
-}
-.equipo__delegacion-form {
-  display: flex;
-  flex-wrap: wrap;
   gap: 1rem;
-  align-items: flex-end;
-  margin-bottom: 1rem;
-}
-
-.equipo__campo {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  font-size: 0.85rem;
-}
-
-.equipo__campo select,
-.equipo__campo input {
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--border);
-  font-size: 0.85rem;
-}
-
-.equipo__delegaciones-lista {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  font-size: 0.85rem;
-}
-
-.equipo__delegaciones-lista li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: var(--background);
-  padding: 0.6rem 0.85rem;
-  border-radius: 0.6rem;
+  background: var(--e-bg);
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--e-radius-md);
 }
 
 .equipo__delegaciones-lista button {
   border: none;
-  background: #fee2e2;
-  color: #991b1b;
-  padding: 0.3rem 0.7rem;
-  border-radius: 0.4rem;
+  background: var(--e-rose-soft);
+  color: var(--e-rose-ink);
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--e-radius-pill);
   font-size: 0.75rem;
+  font-weight: 700;
+  font-family: inherit;
   cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.12s ease;
+}
+
+.equipo__delegaciones-lista button:hover {
+  background: color-mix(in srgb, var(--e-rose-soft) 70%, white);
+}
+
+/* ==========================================================================
+   Responsive
+   ========================================================================== */
+
+@media (max-width: 600px) {
+  .equipo__solicitud-acciones {
+    flex-wrap: wrap;
+  }
+
+  .equipo__boton-aprobar,
+  .equipo__boton-rechazar {
+    flex: 1;
+    text-align: center;
+  }
+}
+.equipo__header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.equipo__eyebrow {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--e-muted);
+}
+
+.equipo__tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 0.3rem;
+  min-height: 2.75rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--e-border);
+  scrollbar-width: thin;
+}
+
+.equipo__tab {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.9rem 0.2rem;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--e-muted);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+
+
+.equipo__tab:hover {
+  color: var(--e-navy);
+  background: var(--e-bg);
+  border-bottom-color: color-mix(in srgb, var(--e-navy) 30%, var(--e-border));
+}
+
+.equipo__tab--activa {
+  color: var(--e-navy);
+  background: color-mix(in srgb, var(--e-navy) 7%, white);
+  border-bottom-color: var(--e-navy);
+  font-weight: 700;
+}
+
+.equipo__tab-contador {
+  background: var(--e-navy);
+  color: white;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--e-radius-pill);
+}
+
+.equipo__tab:focus-visible {
+  outline: 2px solid var(--e-navy);
+  outline-offset: -2px;
 }
