@@ -1,30 +1,110 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+/* ==========================================================================
+   ConfiguracionPage — misma línea visual que el resto del panel RRHH.
+   ========================================================================== */
+
 .configuracion {
+  --c-navy: var(--stm-navy, #123b6d);
+  --c-green: var(--stm-green, #1f8a4c);
+
+  --c-bg: var(--background, #f2f3f7);
+  --c-card: #ffffff;
+  --c-border: #edeef2;
+  --c-text: #14181f;
+  --c-muted: #868c98;
+  --c-rose-ink: #a1322a;
+  --c-rose-soft: #fbe3e1;
+
+  --c-radius-lg: 1.25rem;
+  --c-radius-md: 0.9rem;
+  --c-radius-pill: 999px;
+  --c-shadow: 0 1px 2px rgba(20, 24, 31, 0.04), 0 14px 32px -12px rgba(20, 24, 31, 0.14);
+
+  font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+  color: var(--c-text);
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1.25rem;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 1.5rem clamp(1rem, 3vw, 2rem) 3rem;
+}
+
+.configuracion *,
+.configuracion *::before,
+.configuracion *::after {
+  box-sizing: border-box;
 }
 
 .configuracion__titulo {
   margin: 0;
-  color: var(--stm-navy);
-  font-size: 1.25rem;
+  color: var(--c-text);
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
 
+.configuracion__error {
+  background: var(--c-rose-soft);
+  color: var(--c-rose-ink);
+  padding: 0.75rem 1rem;
+  border-radius: var(--c-radius-md);
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.configuracion__exito {
+  background: color-mix(in srgb, var(--c-green) 14%, white);
+  color: color-mix(in srgb, var(--c-green) 65%, black);
+  padding: 0.75rem 1rem;
+  border-radius: var(--c-radius-md);
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   Secciones
+   ========================================================================== */
+
 .configuracion__seccion {
-  background: white;
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  padding: 1.25rem;
+  background: var(--c-card);
+  border: 1px solid var(--c-border);
+  border-radius: var(--c-radius-lg);
+  padding: 1.5rem;
+  box-shadow: var(--c-shadow);
 }
 
 .configuracion__seccion h2 {
   margin: 0 0 1rem;
   font-size: 1rem;
-  color: var(--stm-navy);
+  font-weight: 800;
+  color: var(--c-text);
 }
 
+.configuracion__vacio {
+  color: var(--c-muted);
+  font-size: 0.85rem;
+  margin: 0.5rem 0 0;
+}
+
+.configuracion__ayuda {
+  margin: 0.85rem 0 0;
+  font-size: 0.8rem;
+  color: var(--c-muted);
+}
+
+/* ==========================================================================
+   Tabla
+   ========================================================================== */
+
 .configuracion__tabla-wrap {
+  overflow: hidden;
   overflow-x: auto;
+  border-radius: var(--c-radius-md);
+  border: 1px solid var(--c-border);
 }
 
 .configuracion__tabla {
@@ -35,141 +115,233 @@
 
 .configuracion__tabla th,
 .configuracion__tabla td {
-  padding: 0.6rem 0.7rem;
+  padding: 0.65rem 0.8rem;
   text-align: left;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--c-border);
   font-size: 0.85rem;
 }
 
 .configuracion__tabla th {
-  background: #f1f2f5;
-  color: var(--muted);
-  font-weight: 600;
+  background: var(--c-bg);
+  color: var(--c-muted);
+  font-weight: 700;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.configuracion__tabla tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.configuracion__tabla tbody tr:hover {
+  background: var(--c-bg);
 }
 
 .configuracion__tabla input[type="text"],
 .configuracion__tabla input[type="number"] {
   width: 100%;
-  padding: 0.4rem 0.5rem;
-  border-radius: 0.4rem;
-  border: 1px solid var(--border);
+  padding: 0.45rem 0.6rem;
+  border-radius: var(--c-radius-md);
+  border: 1px solid var(--c-border);
+  background: var(--c-bg);
   font-size: 0.85rem;
+  font-family: inherit;
+  color: var(--c-text);
 }
+
+.configuracion__tabla input[type="text"]:focus,
+.configuracion__tabla input[type="number"]:focus {
+  outline: none;
+  background: #fff;
+  border-color: var(--c-navy);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-navy) 12%, transparent);
+}
+
+.configuracion__tabla input[type="checkbox"] {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--c-navy);
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   Botones
+   ========================================================================== */
 
 .configuracion__boton-guardar {
   border: none;
-  background: var(--stm-green);
+  background: var(--c-green);
   color: white;
-  padding: 0.4rem 0.8rem;
-  border-radius: 0.4rem;
-  font-size: 0.8rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--c-radius-pill);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-family: inherit;
   cursor: pointer;
+  transition: filter 0.12s ease;
 }
+
+.configuracion__boton-guardar:hover {
+  filter: brightness(1.05);
+}
+
+.configuracion__boton-agregar {
+  border: none;
+  background: var(--c-navy);
+  color: white;
+  padding: 0.65rem 1.3rem;
+  border-radius: var(--c-radius-pill);
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 8px 16px -6px color-mix(in srgb, var(--c-navy) 55%, transparent);
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.configuracion__boton-agregar:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+}
+
+.configuracion__boton-agregar:disabled {
+  opacity: 0.5;
+  cursor: default;
+  transform: none;
+}
+
+.configuracion__boton-eliminar {
+  border: none;
+  background: var(--c-rose-soft);
+  color: var(--c-rose-ink);
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--c-radius-pill);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.configuracion__boton-eliminar:hover {
+  background: color-mix(in srgb, var(--c-rose-soft) 70%, white);
+}
+
+/* ==========================================================================
+   Formularios "agregar nuevo"
+   ========================================================================== */
 
 .configuracion__nuevo {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-top: 1rem;
+  gap: 1.1rem;
+  margin-top: 1.1rem;
   align-items: flex-end;
 }
 
 .configuracion__nuevo label {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
-  font-size: 0.8rem;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--c-muted);
 }
 
 .configuracion__nuevo input {
-  padding: 0.5rem 0.65rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--border);
-  font-size: 0.85rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--c-radius-md);
+  border: 1px solid var(--c-border);
+  background: var(--c-bg);
+  font-size: 0.88rem;
+  font-weight: 400;
+  font-family: inherit;
+  color: var(--c-text);
 }
 
-.configuracion__boton-agregar {
-  border: none;
-  background: var(--stm-navy);
-  color: white;
-  padding: 0.55rem 1rem;
-  border-radius: 0.5rem;
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
+.configuracion__nuevo input:focus {
+  outline: none;
+  background: #fff;
+  border-color: var(--c-navy);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-navy) 12%, transparent);
 }
 
-.configuracion__boton-eliminar {
-  border: none;
-  background: #fee2e2;
-  color: #991b1b;
-  padding: 0.35rem 0.7rem;
-  border-radius: 0.4rem;
-  font-size: 0.75rem;
-  cursor: pointer;
-}
+/* ==========================================================================
+   Responsive
+   ========================================================================== */
 
-.configuracion__error {
-  background: #fee2e2;
-  color: #991b1b;
-  padding: 0.75rem 1rem;
-  border-radius: 0.75rem;
-  margin: 0;
-  font-size: 0.85rem;
-}
+@media (max-width: 600px) {
+  .configuracion__nuevo {
+    flex-direction: column;
+    align-items: stretch;
+  }
 
-.configuracion__vacio {
-  color: var(--muted);
-  font-size: 0.85rem;
-  margin: 0.5rem 0 0;
-}
-.configuracion__exito {
-  background: #dcfce7;
-  color: #166534;
-  padding: 0.75rem 1rem;
-  border-radius: 0.75rem;
-  margin: 0;
-  font-size: 0.85rem;
-}
-
-.configuracion__ayuda {
-  margin: 0.75rem 0 0;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-.rrhh__escalada {
-  margin: 0;
-  font-size: 0.8rem;
-  color: #92400e;
-  background: #fef3c7;
-  padding: 0.4rem 0.6rem;
-  border-radius: 0.5rem;
-}
-.rrhh__fila-inactiva {
-  opacity: 0.55;
-}
-
-.rrhh__boton-editar {
-  border: none;
-  background: var(--background);
-  padding: 0.35rem 0.7rem;
-  border-radius: 0.4rem;
-  font-size: 0.75rem;
-  cursor: pointer;
-}
-
-.rrhh__edicion {
+  .configuracion__boton-agregar {
+    width: 100%;
+    text-align: center;
+  }
+}.configuracion__header {
   display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  align-items: flex-end;
-  background: var(--background);
-  padding: 1rem;
-  border-radius: 0.75rem;
+  flex-direction: column;
+  gap: 0.2rem;
 }
 
-.rrhh__campo--checkbox {
-  flex-direction: row;
+.configuracion__eyebrow {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--c-muted);
+}
+
+.configuracion__tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 0.3rem;
+  min-height: 2.75rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--c-border);
+  scrollbar-width: thin;
+}
+
+.configuracion__tab {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.9rem 0.2rem;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--c-muted);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+
+
+.configuracion__tab:hover {
+  color: var(--c-navy);
+  background: var(--c-bg);
+  border-bottom-color: color-mix(in srgb, var(--c-navy) 30%, var(--c-border));
+}
+
+.configuracion__tab--activa {
+  color: var(--c-navy);
+  background: color-mix(in srgb, var(--c-navy) 7%, white);
+  border-bottom-color: var(--c-navy);
+  font-weight: 700;
+}
+
+.configuracion__tab:focus-visible {
+  outline: 2px solid var(--c-navy);
+  outline-offset: -2px;
 }

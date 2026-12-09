@@ -17,7 +17,11 @@ import {
 } from "../api";
 import "./ConfiguracionPage.css";
 
+type Tab = "tipos" | "areas" | "feriados" | "general";
+
 export function ConfiguracionPage() {
+  const [tab, setTab] = useState<Tab>("tipos");
+
   const [tipos, setTipos] = useState<TipoPersonal[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
   const [feriados, setFeriados] = useState<Feriado[]>([]);
@@ -192,187 +196,106 @@ export function ConfiguracionPage() {
 
   return (
     <main className="configuracion">
-      <h1 className="configuracion__titulo">Configuración</h1>
+      <header className="configuracion__header">
+        <span className="configuracion__eyebrow">Recursos Humanos</span>
+        <h1 className="configuracion__titulo">Configuración</h1>
+      </header>
 
       {error && <p role="alert" className="configuracion__error">{error}</p>}
       {mensajeExito && <p role="status" className="configuracion__exito">{mensajeExito}</p>}
 
-      <section className="configuracion__seccion">
-        <h2>Tipos de personal</h2>
-        <div className="configuracion__tabla-wrap">
-          <table className="configuracion__tabla">
-            <thead>
-              <tr>
-                <th>Nombre</th>
-                <th>Días/año</th>
-                <th>Prefijo código</th>
-                <th>Activo</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {tipos.map((t) => (
-                <tr key={t.id}>
-                  <td>
-                    <input
-                      type="text"
-                      value={t.nombre}
-                      onChange={(e) => actualizarCampoTipo(t.id, "nombre", e.target.value)}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      type="number"
-                      step="0.5"
-                      value={t.diasPorAnio}
-                      onChange={(e) => actualizarCampoTipo(t.id, "diasPorAnio", Number(e.target.value))}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      type="text"
-                      value={t.prefijoCodigo ?? ""}
-                      onChange={(e) => actualizarCampoTipo(t.id, "prefijoCodigo", e.target.value)}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      type="checkbox"
-                      checked={t.activo}
-                      onChange={(e) => actualizarCampoTipo(t.id, "activo", e.target.checked)}
-                    />
-                  </td>
-                  <td>
-                    <button type="button" className="configuracion__boton-guardar" onClick={() => guardarTipo(t)}>
-                      Guardar
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <nav className="configuracion__tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          data-icon="☰"
+          aria-selected={tab === "tipos"}
+          className={`configuracion__tab ${tab === "tipos" ? "configuracion__tab--activa" : ""}`}
+          onClick={() => setTab("tipos")}
+        >
+          Tipos de personal
+        </button>
+        <button
+          type="button"
+          role="tab"
+          data-icon="▦"
+          aria-selected={tab === "areas"}
+          className={`configuracion__tab ${tab === "areas" ? "configuracion__tab--activa" : ""}`}
+          onClick={() => setTab("areas")}
+        >
+          Áreas
+        </button>
+        <button
+          type="button"
+          role="tab"
+          data-icon="✦"
+          aria-selected={tab === "feriados"}
+          className={`configuracion__tab ${tab === "feriados" ? "configuracion__tab--activa" : ""}`}
+          onClick={() => setTab("feriados")}
+        >
+          Feriados
+        </button>
+        <button
+          type="button"
+          role="tab"
+          data-icon="±"
+          aria-selected={tab === "general"}
+          className={`configuracion__tab ${tab === "general" ? "configuracion__tab--activa" : ""}`}
+          onClick={() => setTab("general")}
+        >
+          Configuración general
+        </button>
+      </nav>
 
-        <div className="configuracion__nuevo">
-          <label>
-            Nombre
-            <input type="text" value={nuevoTipoNombre} onChange={(e) => setNuevoTipoNombre(e.target.value)} />
-          </label>
-          <label>
-            Días/año
-            <input
-              type="text"
-              inputMode="decimal"
-              value={nuevoTipoDias}
-              onChange={(e) => setNuevoTipoDias(e.target.value)}
-            />
-          </label>
-          <label>
-            Prefijo código (opcional)
-            <input
-              type="text"
-              placeholder="AC / AD"
-              value={nuevoTipoPrefijo}
-              onChange={(e) => setNuevoTipoPrefijo(e.target.value)}
-            />
-          </label>
-          <button type="button" className="configuracion__boton-agregar" onClick={handleCrearTipo}>
-            Agregar tipo
-          </button>
-        </div>
-      </section>
-
-      <section className="configuracion__seccion">
-        <h2>Áreas</h2>
-        <div className="configuracion__tabla-wrap">
-          <table className="configuracion__tabla">
-            <thead>
-              <tr>
-                <th>Nombre</th>
-                <th>Mínimo de personal</th>
-                <th>Activo</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {areas.map((a) => (
-                <tr key={a.id}>
-                  <td>
-                    <input
-                      type="text"
-                      value={a.nombre}
-                      onChange={(e) => actualizarCampoArea(a.id, "nombre", e.target.value)}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      type="number"
-                      value={a.minimoPersonal ?? ""}
-                      onChange={(e) =>
-                        actualizarCampoArea(
-                          a.id,
-                          "minimoPersonal",
-                          e.target.value === "" ? null : Number(e.target.value)
-                        )
-                      }
-                    />
-                  </td>
-                  <td>
-                    <input
-                      type="checkbox"
-                      checked={a.activo}
-                      onChange={(e) => actualizarCampoArea(a.id, "activo", e.target.checked)}
-                    />
-                  </td>
-                  <td>
-                    <button type="button" className="configuracion__boton-guardar" onClick={() => guardarArea(a)}>
-                      Guardar
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="configuracion__nuevo">
-          <label>
-            Nombre del área nueva
-            <input type="text" value={nuevaAreaNombre} onChange={(e) => setNuevaAreaNombre(e.target.value)} />
-          </label>
-          <button type="button" className="configuracion__boton-agregar" onClick={handleCrearArea}>
-            Agregar área
-          </button>
-        </div>
-      </section>
-
-      <section className="configuracion__seccion">
-        <h2>Feriados</h2>
-
-        {feriados.length === 0 ? (
-          <p className="configuracion__vacio">No hay feriados registrados todavía.</p>
-        ) : (
+      {tab === "tipos" && (
+        <section className="configuracion__seccion">
+          <h2>Tipos de personal</h2>
           <div className="configuracion__tabla-wrap">
             <table className="configuracion__tabla">
               <thead>
                 <tr>
-                  <th>Fecha</th>
                   <th>Nombre</th>
+                  <th>Días/año</th>
+                  <th>Prefijo código</th>
+                  <th>Activo</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
-                {feriados.map((f) => (
-                  <tr key={f.id}>
-                    <td>{new Date(f.fecha).toLocaleDateString("es-NI")}</td>
-                    <td>{f.nombre}</td>
+                {tipos.map((t) => (
+                  <tr key={t.id}>
                     <td>
-                      <button
-                        type="button"
-                        className="configuracion__boton-eliminar"
-                        onClick={() => handleEliminarFeriado(f.id)}
-                      >
-                        Eliminar
+                      <input
+                        type="text"
+                        value={t.nombre}
+                        onChange={(e) => actualizarCampoTipo(t.id, "nombre", e.target.value)}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        step="0.5"
+                        value={t.diasPorAnio}
+                        onChange={(e) => actualizarCampoTipo(t.id, "diasPorAnio", Number(e.target.value))}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="text"
+                        value={t.prefijoCodigo ?? ""}
+                        onChange={(e) => actualizarCampoTipo(t.id, "prefijoCodigo", e.target.value)}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="checkbox"
+                        checked={t.activo}
+                        onChange={(e) => actualizarCampoTipo(t.id, "activo", e.target.checked)}
+                      />
+                    </td>
+                    <td>
+                      <button type="button" className="configuracion__boton-guardar" onClick={() => guardarTipo(t)}>
+                        Guardar
                       </button>
                     </td>
                   </tr>
@@ -380,65 +303,200 @@ export function ConfiguracionPage() {
               </tbody>
             </table>
           </div>
-        )}
 
-        <div className="configuracion__nuevo">
-          <label>
-            Fecha
-            <input type="date" value={nuevoFeriadoFecha} onChange={(e) => setNuevoFeriadoFecha(e.target.value)} />
-          </label>
-          <label>
-            Nombre del feriado
-            <input type="text" value={nuevoFeriadoNombre} onChange={(e) => setNuevoFeriadoNombre(e.target.value)} />
-          </label>
-          <button type="button" className="configuracion__boton-agregar" onClick={handleCrearFeriado}>
-            Agregar feriado
-          </button>
-        </div>
-      </section>
+          <div className="configuracion__nuevo">
+            <label>
+              Nombre
+              <input type="text" value={nuevoTipoNombre} onChange={(e) => setNuevoTipoNombre(e.target.value)} />
+            </label>
+            <label>
+              Días/año
+              <input
+                type="text"
+                inputMode="decimal"
+                value={nuevoTipoDias}
+                onChange={(e) => setNuevoTipoDias(e.target.value)}
+              />
+            </label>
+            <label>
+              Prefijo código (opcional)
+              <input
+                type="text"
+                placeholder="AC / AD"
+                value={nuevoTipoPrefijo}
+                onChange={(e) => setNuevoTipoPrefijo(e.target.value)}
+              />
+            </label>
+            <button type="button" className="configuracion__boton-agregar" onClick={handleCrearTipo}>
+              Agregar tipo
+            </button>
+          </div>
+        </section>
+      )}
 
-      <section className="configuracion__seccion">
-        <h2>Configuración general</h2>
+      {tab === "areas" && (
+        <section className="configuracion__seccion">
+          <h2>Áreas</h2>
+          <div className="configuracion__tabla-wrap">
+            <table className="configuracion__tabla">
+              <thead>
+                <tr>
+                  <th>Nombre</th>
+                  <th>Mínimo de personal</th>
+                  <th>Activo</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {areas.map((a) => (
+                  <tr key={a.id}>
+                    <td>
+                      <input
+                        type="text"
+                        value={a.nombre}
+                        onChange={(e) => actualizarCampoArea(a.id, "nombre", e.target.value)}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        value={a.minimoPersonal ?? ""}
+                        onChange={(e) =>
+                          actualizarCampoArea(
+                            a.id,
+                            "minimoPersonal",
+                            e.target.value === "" ? null : Number(e.target.value)
+                          )
+                        }
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="checkbox"
+                        checked={a.activo}
+                        onChange={(e) => actualizarCampoArea(a.id, "activo", e.target.checked)}
+                      />
+                    </td>
+                    <td>
+                      <button type="button" className="configuracion__boton-guardar" onClick={() => guardarArea(a)}>
+                        Guardar
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
-        <div className="configuracion__nuevo">
-          <label>
-            Límite de acumulación (días)
-            <input
-              type="text"
-              inputMode="decimal"
-              placeholder="Ej: 45"
-              value={limiteAcumulacion}
-              onChange={(e) => setLimiteAcumulacion(e.target.value)}
-            />
-          </label>
+          <div className="configuracion__nuevo">
+            <label>
+              Nombre del área nueva
+              <input type="text" value={nuevaAreaNombre} onChange={(e) => setNuevaAreaNombre(e.target.value)} />
+            </label>
+            <button type="button" className="configuracion__boton-agregar" onClick={handleCrearArea}>
+              Agregar área
+            </button>
+          </div>
+        </section>
+      )}
 
-          <label>
-            Días de escalamiento
-            <input
-              type="text"
-              inputMode="numeric"
-              placeholder="Ej: 3"
-              value={diasEscalamiento}
-              onChange={(e) => setDiasEscalamiento(e.target.value)}
-            />
-          </label>
+      {tab === "feriados" && (
+        <section className="configuracion__seccion">
+          <h2>Feriados</h2>
 
-          <button
-            type="button"
-            className="configuracion__boton-agregar"
-            onClick={handleGuardarGeneral}
-            disabled={guardandoGeneral}
-          >
-            {guardandoGeneral ? "Guardando…" : "Guardar"}
-          </button>
-        </div>
+          {feriados.length === 0 ? (
+            <p className="configuracion__vacio">No hay feriados registrados todavía.</p>
+          ) : (
+            <div className="configuracion__tabla-wrap">
+              <table className="configuracion__tabla">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Nombre</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {feriados.map((f) => (
+                    <tr key={f.id}>
+                      <td>{new Date(f.fecha).toLocaleDateString("es-NI")}</td>
+                      <td>{f.nombre}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="configuracion__boton-eliminar"
+                          onClick={() => handleEliminarFeriado(f.id)}
+                        >
+                          Eliminar
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
 
-        <p className="configuracion__ayuda">
-          El límite de acumulación dispara una alerta cuando el saldo de alguien lo supera. Los días de
-          escalamiento marcan una solicitud como "atrasada" si nadie la revisa en ese tiempo. Deja un campo
-          vacío para desactivar esa alerta específica.
-        </p>
-      </section>
+          <div className="configuracion__nuevo">
+            <label>
+              Fecha
+              <input type="date" value={nuevoFeriadoFecha} onChange={(e) => setNuevoFeriadoFecha(e.target.value)} />
+            </label>
+            <label>
+              Nombre del feriado
+              <input type="text" value={nuevoFeriadoNombre} onChange={(e) => setNuevoFeriadoNombre(e.target.value)} />
+            </label>
+            <button type="button" className="configuracion__boton-agregar" onClick={handleCrearFeriado}>
+              Agregar feriado
+            </button>
+          </div>
+        </section>
+      )}
+
+      {tab === "general" && (
+        <section className="configuracion__seccion">
+          <h2>Configuración general</h2>
+
+          <div className="configuracion__nuevo">
+            <label>
+              Límite de acumulación (días)
+              <input
+                type="text"
+                inputMode="decimal"
+                placeholder="Ej: 45"
+                value={limiteAcumulacion}
+                onChange={(e) => setLimiteAcumulacion(e.target.value)}
+              />
+            </label>
+
+            <label>
+              Días de escalamiento
+              <input
+                type="text"
+                inputMode="numeric"
+                placeholder="Ej: 3"
+                value={diasEscalamiento}
+                onChange={(e) => setDiasEscalamiento(e.target.value)}
+              />
+            </label>
+
+            <button
+              type="button"
+              className="configuracion__boton-agregar"
+              onClick={handleGuardarGeneral}
+              disabled={guardandoGeneral}
+            >
+              {guardandoGeneral ? "Guardando…" : "Guardar"}
+            </button>
+          </div>
+
+          <p className="configuracion__ayuda">
+            El límite de acumulación dispara una alerta cuando el saldo de alguien lo supera. Los días de
+            escalamiento marcan una solicitud como "atrasada" si nadie la revisa en ese tiempo. Deja un campo
+            vacío para desactivar esa alerta específica.
+          </p>
+        </section>
+      )}
     </main>
   );
 }
