@@ -11,6 +11,7 @@ import { ConfiguracionPage } from "./features/configuracion/pages/ConfiguracionP
 import { CalendarioColegioPage } from "./features/rrhh/pages/CalendarioColegioPage";
 import { DetalleColaboradorPage } from "./features/rrhh/pages/DetalleColaboradorPage";
 import { ReconocimientosPage } from "./features/reconocimientos/pages/ReconocimientosPage";
+import { ColaboradoresPage } from "./features/colaboradores/pages/ColaboradoresPage";
 
 export function AppRouter() {
   return (
@@ -56,6 +57,14 @@ export function AppRouter() {
           element={
             <ProtectedRoute roles={["RRHH"]}>
               <CalendarioColegioPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/colaboradores"
+          element={
+            <ProtectedRoute roles={["RRHH"]}>
+              <ColaboradoresPage />
             </ProtectedRoute>
           }
         />
