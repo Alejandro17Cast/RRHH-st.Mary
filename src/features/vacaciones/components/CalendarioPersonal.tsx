@@ -1,23 +1,45 @@
 import { useMemo, useState } from "react";
-type RangoFechas = { fecha_inicio: string; fecha_fin: string };
+import { obtenerSemanaSanta } from "../../../utils/semanaSanta";
 import "./CalendarioPersonal.css";
 
-const DIAS_SEMANA = ["D", "L", "M", "M", "J", "V", "S"];
+type RangoFechas = { fecha_inicio: string; fecha_fin: string };
+type Feriado = { fecha: string; nombre: string };
+
+const DIAS_SEMANA = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const MESES = [
   "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
   "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
 ];
 
+function aIso(fecha: Date) {
+  return fecha.toISOString().slice(0, 10);
+}
+
 function estaEnRango(fecha: Date, inicio: string, fin: string) {
-  const f = fecha.toISOString().slice(0, 10);
+  const f = aIso(fecha);
   return f >= inicio && f <= fin;
 }
 
-export function CalendarioPersonal({ solicitudesAprobadas }: { solicitudesAprobadas: RangoFechas[] }) {
+type Props = {
+  solicitudesAprobadas: RangoFechas[];
+  feriados: Feriado[];
+};
+
+export function CalendarioPersonal({ solicitudesAprobadas, feriados }: Props) {
   const [mesActual, setMesActual] = useState(() => {
     const hoy = new Date();
     return new Date(hoy.getFullYear(), hoy.getMonth(), 1);
   });
+
+  const hoyIso = useMemo(() => aIso(new Date()), []);
+
+  const feriadosPorFecha = useMemo(() => {
+    const mapa = new Map(feriados.map((f) => [f.fecha, f.nombre]));
+    for (const { fecha, nombre } of obtenerSemanaSanta(mesActual.getFullYear())) {
+      mapa.set(fecha, nombre);
+    }
+    return mapa;
+  }, [feriados, mesActual]);
 
   const dias = useMemo(() => {
     const anio = mesActual.getFullYear();
@@ -46,7 +68,7 @@ export function CalendarioPersonal({ solicitudesAprobadas }: { solicitudesAproba
         <button type="button" onClick={() => cambiarMes(1)} aria-label="Mes siguiente">›</button>
       </div>
 
-      <div className="calendario__grid calendario__grid--encabezado">
+      <div className="calendario__weekdays">
         {DIAS_SEMANA.map((d, i) => (
           <span key={i}>{d}</span>
         ))}
@@ -54,22 +76,33 @@ export function CalendarioPersonal({ solicitudesAprobadas }: { solicitudesAproba
 
       <div className="calendario__grid">
         {dias.map((dia, i) => {
-          if (!dia) return <span key={i} />;
+          if (!dia) return <span key={i} className="calendario__dia calendario__dia--vacia" />;
 
+          const iso = aIso(dia);
           const enVacaciones = solicitudesAprobadas.some((s) =>
             estaEnRango(dia, s.fecha_inicio, s.fecha_fin)
           );
+          const nombreFeriado = feriadosPorFecha.get(iso);
+          const esHoy = iso === hoyIso;
 
           return (
-            <span key={i} className={`calendario__dia ${enVacaciones ? "calendario__dia--vacaciones" : ""}`}>
-              {dia.getDate()}
+            <span
+              key={i}
+              className={`calendario__dia ${enVacaciones ? "calendario__dia--vacaciones" : ""}`}
+              title={nombreFeriado}
+            >
+              <span className={`calendario__numero ${esHoy ? "calendario__numero--hoy" : ""}`}>
+                {dia.getDate()}
+              </span>
+              {nombreFeriado && <span className="calendario__punto-feriado" aria-hidden="true" />}
             </span>
           );
         })}
       </div>
 
       <p className="calendario__leyenda">
-        <span className="calendario__muestra" /> Vacaciones aprobadas
+        <span className="calendario__muestra calendario__muestra--vacaciones" /> Vacaciones aprobadas
+        <span className="calendario__muestra calendario__muestra--feriado" /> Feriado nacional
       </p>
     </div>
   );

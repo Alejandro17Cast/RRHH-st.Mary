@@ -10,6 +10,7 @@ import {
   type ResumenSaldo as ResumenSaldoType,
   type Notificacion,
 } from "../api";
+import { obtenerFeriados } from "../../configuracion/api";
 import { formatDias } from "../../../utils/format";
 import { ResumenSaldo } from "../components/ResumenSaldo";
 import { ProyeccionSaldo } from "../components/ProyeccionSaldo";
@@ -31,6 +32,7 @@ export function VacacionesPage() {
   const [vacacionesAprobadas, setVacacionesAprobadas] = useState<{ fecha_inicio: string; fecha_fin: string }[]>([]);
   const [resumen, setResumen] = useState<ResumenSaldoType | null>(null);
   const [notificaciones, setNotificaciones] = useState<Notificacion[]>([]);
+  const [feriados, setFeriados] = useState<{ fecha: string; nombre: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -42,11 +44,12 @@ export function VacacionesPage() {
 
     async function cargar(id: string) {
       try {
-        const [historial, aprobadas, miResumen, misNotificaciones] = await Promise.all([
+        const [historial, aprobadas, miResumen, misNotificaciones, misFeriados] = await Promise.all([
           obtenerMisMovimientos(id),
           obtenerMisVacacionesAprobadas(id),
           obtenerResumenSaldo(id),
           obtenerMisNotificaciones(id),
+          obtenerFeriados(),
         ]);
 
         if (cancelled) return;
@@ -54,6 +57,7 @@ export function VacacionesPage() {
         setVacacionesAprobadas(aprobadas);
         setResumen(miResumen);
         setNotificaciones(misNotificaciones);
+        setFeriados(misFeriados);
       } catch {
         if (cancelled) return;
         setError("No se pudo cargar tu información de vacaciones.");
@@ -129,7 +133,7 @@ export function VacacionesPage() {
           )}
 
           <h2 className="vacaciones__subtitulo vacaciones__subtitulo--espaciado">Calendario personal</h2>
-          <CalendarioPersonal solicitudesAprobadas={vacacionesAprobadas} />
+          <CalendarioPersonal solicitudesAprobadas={vacacionesAprobadas} feriados={feriados} />
         </section>
       </div>
     </main>
