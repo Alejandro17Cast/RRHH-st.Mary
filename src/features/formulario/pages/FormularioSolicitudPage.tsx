@@ -12,6 +12,7 @@ import {
   type MotivoPermiso,
 } from "../api";
 import { formatDias } from "../../../utils/format";
+import { imprimirSolicitud } from "../../../utils/imprimirSolicitud";
 import "./FormularioSolicitudPage.css";
 
 const DURACION_LABEL: Record<DuracionPermiso, string> = {
@@ -52,6 +53,7 @@ export function FormularioSolicitudPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [cancelandoId, setCancelandoId] = useState<string | null>(null);
+  const [errorPdfId, setErrorPdfId] = useState<string | null>(null);
 
   const [tipo, setTipo] = useState<Tipo>("VACACIONES");
   const [fechaInicio, setFechaInicio] = useState("");
@@ -192,6 +194,14 @@ export function FormularioSolicitudPage() {
     }
   }
 
+  function handleDescargarPdf(solicitud: Solicitud) {
+    setErrorPdfId(null);
+    imprimirSolicitud(solicitud, perfil, (mensaje) => {
+      setErrorPdfId(solicitud.id);
+      setError(mensaje);
+    });
+  }
+
   if (loading) {
     return <p role="status">Cargando…</p>;
   }
@@ -225,7 +235,7 @@ export function FormularioSolicitudPage() {
           <div className="formulario__perfil">
             <div>
               <span className="formulario__perfil-etiqueta">Nombre</span>
-              <span>{perfil?.nombre}</span>
+              <span>{perfil?.nombre ?? "—"}</span>
             </div>
             <div>
               <span className="formulario__perfil-etiqueta">Cargo / área</span>
@@ -415,7 +425,7 @@ export function FormularioSolicitudPage() {
                         {ESTADO_LABEL[s.estado]}
                       </span>
                     </td>
-                    <td>
+                    <td className="formulario__acciones">
                       {ESTADOS_CANCELABLES.includes(s.estado) && (
                         <button
                           type="button"
@@ -426,6 +436,13 @@ export function FormularioSolicitudPage() {
                           {cancelandoId === s.id ? "Cancelando…" : "Cancelar"}
                         </button>
                       )}
+                      <button
+                        type="button"
+                        className="formulario__boton-pdf"
+                        onClick={() => handleDescargarPdf(s)}
+                      >
+                        {errorPdfId === s.id ? "Reintentar" : "Descargar PDF"}
+                      </button>
                     </td>
                   </tr>
                 ))}
