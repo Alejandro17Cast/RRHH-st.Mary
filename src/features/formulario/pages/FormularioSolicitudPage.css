@@ -488,4 +488,44 @@
     text-align: center;
     justify-content: center;
   }
+}/* ==========================================================================
+   Animaciones
+   ========================================================================== */
+
+.formulario {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.formulario__enviar:active:not(:disabled),
+.formulario__boton-cancelar:active:not(:disabled),
+.formulario__boton-pdf:active {
+  transform: scale(0.96);
+}
+
+.formulario__boton-pdf {
+  transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+}
+
+.formulario__confirmacion,
+.formulario__error {
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+
+@starting-style {
+  .formulario__confirmacion,
+  .formulario__error {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .formulario__enviar,
+  .formulario__boton-cancelar,
+  .formulario__boton-pdf,
+  .formulario__confirmacion,
+  .formulario__error {
+    transition: opacity 150ms linear;
+    transform: none !important;
+  }
 }

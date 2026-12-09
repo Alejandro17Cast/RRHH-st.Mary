@@ -49,6 +49,10 @@ export type PerfilSolicitud = {
 };
 
 export async function obtenerMiPerfilSolicitud(colaboradorId: string) {
+  if (!colaboradorId) {
+    throw new Error("Falta el identificador del colaborador.");
+  }
+
   const { data, error } = await supabase
     .from("colaboradores")
     .select("nombre, cargo, areas(nombre), jefe:jefe_inmediato_id(nombre)")
@@ -69,6 +73,10 @@ export async function obtenerMiPerfilSolicitud(colaboradorId: string) {
 }
 
 export async function obtenerMisSolicitudes(colaboradorId: string) {
+  if (!colaboradorId) {
+    throw new Error("Falta el identificador del colaborador.");
+  }
+
   const { data, error } = await supabase
     .from("solicitudes")
     .select(
@@ -81,6 +89,10 @@ export async function obtenerMisSolicitudes(colaboradorId: string) {
   return data as Solicitud[];
 }
 
+function esFechaValida(fecha: string) {
+  return !Number.isNaN(new Date(fecha).getTime());
+}
+
 export async function crearSolicitudVacaciones(input: {
   colaboradorId: string;
   fechaInicio: string;
@@ -88,13 +100,38 @@ export async function crearSolicitudVacaciones(input: {
   fechaRegreso: string;
   observaciones: string;
 }) {
+  const { colaboradorId, fechaInicio, fechaFin } = input;
+  const fechaRegreso = input.fechaRegreso.trim();
+  const observaciones = input.observaciones.trim();
+
+  if (!colaboradorId) {
+    throw new Error("Falta el identificador del colaborador.");
+  }
+  if (!fechaInicio || !fechaFin) {
+    throw new Error("Completa el período de vacaciones.");
+  }
+  if (!esFechaValida(fechaInicio) || !esFechaValida(fechaFin)) {
+    throw new Error("Las fechas de vacaciones no son válidas.");
+  }
+  if (fechaFin < fechaInicio) {
+    throw new Error("La fecha de fin no puede ser anterior a la fecha de inicio.");
+  }
+  if (fechaRegreso) {
+    if (!esFechaValida(fechaRegreso)) {
+      throw new Error("La fecha de regreso no es válida.");
+    }
+    if (fechaRegreso < fechaFin) {
+      throw new Error("La fecha de regreso no puede ser anterior al fin de las vacaciones.");
+    }
+  }
+
   const { error } = await supabase.from("solicitudes").insert({
-    colaborador_id: input.colaboradorId,
+    colaborador_id: colaboradorId,
     tipo: "VACACIONES",
-    fecha_inicio: input.fechaInicio,
-    fecha_fin: input.fechaFin,
-    fecha_regreso: input.fechaRegreso || null,
-    observaciones: input.observaciones || null,
+    fecha_inicio: fechaInicio,
+    fecha_fin: fechaFin,
+    fecha_regreso: fechaRegreso || null,
+    observaciones: observaciones || null,
   });
 
   if (error) throw error;
@@ -111,22 +148,58 @@ export async function crearSolicitudPermiso(input: {
   motivoOtro: string;
   observaciones: string;
 }) {
+  const { colaboradorId, fechaPermiso, duracion, motivoPermiso } = input;
+  const horaInicio = input.horaInicio.trim();
+  const horaFin = input.horaFin.trim();
+  const fechaRegreso = input.fechaRegreso.trim();
+  const motivoOtro = input.motivoOtro.trim();
+  const observaciones = input.observaciones.trim();
+
+  if (!colaboradorId) {
+    throw new Error("Falta el identificador del colaborador.");
+  }
+  if (!fechaPermiso) {
+    throw new Error("Falta la fecha del permiso.");
+  }
+  if (!esFechaValida(fechaPermiso)) {
+    throw new Error("La fecha del permiso no es válida.");
+  }
+  if (duracion === "VARIOS_DIAS") {
+    if (!fechaRegreso) {
+      throw new Error("Indica la fecha de regreso para un permiso de varios días.");
+    }
+    if (!esFechaValida(fechaRegreso)) {
+      throw new Error("La fecha de regreso no es válida.");
+    }
+  }
+  if (horaInicio && horaFin && horaFin <= horaInicio) {
+    throw new Error("La hora de fin debe ser posterior a la hora de inicio.");
+  }
+  if (motivoPermiso === "OTRO" && !motivoOtro) {
+    throw new Error("Especifica el motivo en 'Otro'.");
+  }
+
   const { error } = await supabase.from("solicitudes").insert({
-    colaborador_id: input.colaboradorId,
+    colaborador_id: colaboradorId,
     tipo: "PERMISO",
-    fecha_permiso: input.fechaPermiso,
-    hora_inicio: input.horaInicio || null,
-    hora_fin: input.horaFin || null,
-    duracion: input.duracion,
-    fecha_regreso: input.fechaRegreso || null,
-    motivo_permiso: input.motivoPermiso,
-    motivo_otro: input.motivoPermiso === "OTRO" ? input.motivoOtro || null : null,
-    observaciones: input.observaciones || null,
+    fecha_permiso: fechaPermiso,
+    hora_inicio: horaInicio || null,
+    hora_fin: horaFin || null,
+    duracion,
+    fecha_regreso: fechaRegreso || null,
+    motivo_permiso: motivoPermiso,
+    motivo_otro: motivoPermiso === "OTRO" ? motivoOtro || null : null,
+    observaciones: observaciones || null,
   });
 
   if (error) throw error;
 }
+
 export async function cancelarSolicitud(id: string) {
+  if (!id) {
+    throw new Error("Falta el identificador de la solicitud.");
+  }
+
   const { error } = await supabase.from("solicitudes").update({ estado: "CANCELADA" }).eq("id", id);
   if (error) throw error;
 }

@@ -46,6 +46,18 @@ const ESTADOS_CANCELABLES: Solicitud["estado"][] = ["PENDIENTE", "APROBADA_AREA"
 
 type Tipo = "VACACIONES" | "PERMISO";
 
+function extraerMensaje(err: unknown, fallback: string): string {
+  if (
+    err &&
+    typeof err === "object" &&
+    "message" in err &&
+    typeof (err as { message?: unknown }).message === "string"
+  ) {
+    return (err as { message: string }).message;
+  }
+  return fallback;
+}
+
 export function FormularioSolicitudPage() {
   const { session } = useSession();
   const [perfil, setPerfil] = useState<PerfilSolicitud | null>(null);
@@ -81,8 +93,8 @@ export function FormularioSolicitudPage() {
       ]);
       setPerfil(miPerfil);
       setSolicitudes(misSolicitudes);
-    } catch {
-      setError("No se pudo cargar la información del formulario.");
+    } catch (err) {
+      setError(extraerMensaje(err, "No se pudo cargar la información del formulario."));
     } finally {
       setLoading(false);
     }
@@ -128,9 +140,19 @@ export function FormularioSolicitudPage() {
 
     setErrorForm("");
 
+    const observacionesLimpias = observaciones.trim();
+
     if (tipo === "VACACIONES") {
       if (!fechaInicio || !fechaFin) {
         setErrorForm("Completa el período de vacaciones.");
+        return;
+      }
+      if (fechaFin < fechaInicio) {
+        setErrorForm("La fecha de fin no puede ser anterior a la fecha de inicio.");
+        return;
+      }
+      if (fechaRegresoVacaciones && fechaRegresoVacaciones < fechaFin) {
+        setErrorForm("La fecha de regreso no puede ser anterior al fin de las vacaciones.");
         return;
       }
     } else {
@@ -138,8 +160,17 @@ export function FormularioSolicitudPage() {
         setErrorForm("Completa la fecha, la duración y el motivo del permiso.");
         return;
       }
-      if (motivoPermiso === "OTRO" && !motivoOtro.trim()) {
+      const motivoOtroLimpio = motivoOtro.trim();
+      if (motivoPermiso === "OTRO" && !motivoOtroLimpio) {
         setErrorForm("Especifica el motivo en 'Otro'.");
+        return;
+      }
+      if (duracion === "VARIOS_DIAS" && !fechaRegresoPermiso) {
+        setErrorForm("Indica la fecha de regreso para un permiso de varios días.");
+        return;
+      }
+      if (horaInicio && horaFin && horaFin <= horaInicio) {
+        setErrorForm("La hora de fin debe ser posterior a la hora de inicio.");
         return;
       }
     }
@@ -153,7 +184,7 @@ export function FormularioSolicitudPage() {
           fechaInicio,
           fechaFin,
           fechaRegreso: fechaRegresoVacaciones,
-          observaciones,
+          observaciones: observacionesLimpias,
         });
       } else {
         await crearSolicitudPermiso({
@@ -164,16 +195,16 @@ export function FormularioSolicitudPage() {
           duracion,
           fechaRegreso: fechaRegresoPermiso,
           motivoPermiso,
-          motivoOtro,
-          observaciones,
+          motivoOtro: motivoOtro.trim(),
+          observaciones: observacionesLimpias,
         });
       }
 
       await cargar(colaboradorId);
       limpiarFormulario();
       setConfirmacion(true);
-    } catch {
-      setErrorForm("No se pudo enviar la solicitud. Intenta de nuevo.");
+    } catch (err) {
+      setErrorForm(extraerMensaje(err, "No se pudo enviar la solicitud. Intenta de nuevo."));
     } finally {
       setEnviando(false);
     }
@@ -187,8 +218,8 @@ export function FormularioSolicitudPage() {
     try {
       await cancelarSolicitud(id);
       await cargar(colaboradorId);
-    } catch {
-      setError("No se pudo cancelar la solicitud.");
+    } catch (err) {
+      setError(extraerMensaje(err, "No se pudo cancelar la solicitud."));
     } finally {
       setCancelandoId(null);
     }
