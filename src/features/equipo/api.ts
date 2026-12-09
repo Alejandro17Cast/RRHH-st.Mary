@@ -78,14 +78,26 @@ function calcularRangoAusencia(
   fechaRegreso: string | null
 ): { inicio: string; fin: string } {
   if (tipo === "VACACIONES") {
-    return { inicio: fechaInicio!, fin: fechaFin! };
+    if (!fechaInicio || !fechaFin) {
+      throw new Error("Solicitud de vacaciones sin fecha de inicio o fin.");
+    }
+    return { inicio: fechaInicio, fin: fechaFin };
   }
+
+  if (!fechaPermiso) {
+    throw new Error("Solicitud de permiso sin fecha.");
+  }
+
   if (duracion === "VARIOS_DIAS" && fechaRegreso) {
     const regreso = new Date(fechaRegreso);
+    if (Number.isNaN(regreso.getTime())) {
+      throw new Error("Fecha de regreso inválida en la solicitud de permiso.");
+    }
     regreso.setDate(regreso.getDate() - 1);
-    return { inicio: fechaPermiso!, fin: regreso.toISOString().slice(0, 10) };
+    return { inicio: fechaPermiso, fin: regreso.toISOString().slice(0, 10) };
   }
-  return { inicio: fechaPermiso!, fin: fechaPermiso! };
+
+  return { inicio: fechaPermiso, fin: fechaPermiso };
 }
 
 export type SolicitudPendienteEquipo = {
@@ -134,6 +146,10 @@ export async function obtenerSolicitudesPendientesEquipo(): Promise<SolicitudPen
 }
 
 export async function aprobarSolicitudArea(solicitudId: string) {
+  if (!solicitudId) {
+    throw new Error("Falta el identificador de la solicitud.");
+  }
+
   const { error } = await supabase
     .from("solicitudes")
     .update({ estado: "APROBADA_AREA" })
@@ -142,9 +158,18 @@ export async function aprobarSolicitudArea(solicitudId: string) {
 }
 
 export async function rechazarSolicitudArea(solicitudId: string, motivo: string) {
+  if (!solicitudId) {
+    throw new Error("Falta el identificador de la solicitud.");
+  }
+
+  const motivoLimpio = motivo.trim();
+  if (!motivoLimpio) {
+    throw new Error("El motivo del rechazo no puede estar vacío.");
+  }
+
   const { error } = await supabase
     .from("solicitudes")
-    .update({ estado: "RECHAZADA", motivo_rechazo: motivo })
+    .update({ estado: "RECHAZADA", motivo_rechazo: motivoLimpio })
     .eq("id", solicitudId);
   if (error) throw error;
 }
@@ -258,17 +283,39 @@ export async function crearDelegacion(input: {
   fechaInicio: string;
   fechaFin: string;
 }) {
+  const { encargadoId, areaId, delegadoId, fechaInicio, fechaFin } = input;
+
+  if (!encargadoId || !areaId || !delegadoId || !fechaInicio || !fechaFin) {
+    throw new Error("Faltan datos para crear la delegación.");
+  }
+
+  if (delegadoId === encargadoId) {
+    throw new Error("No puedes delegar la aprobación en ti mismo.");
+  }
+
+  if (Number.isNaN(new Date(fechaInicio).getTime()) || Number.isNaN(new Date(fechaFin).getTime())) {
+    throw new Error("Las fechas de la delegación no son válidas.");
+  }
+
+  if (fechaFin < fechaInicio) {
+    throw new Error("La fecha de fin no puede ser anterior a la fecha de inicio.");
+  }
+
   const { error } = await supabase.from("delegaciones_aprobacion").insert({
-    encargado_id: input.encargadoId,
-    area_id: input.areaId,
-    delegado_id: input.delegadoId,
-    fecha_inicio: input.fechaInicio,
-    fecha_fin: input.fechaFin,
+    encargado_id: encargadoId,
+    area_id: areaId,
+    delegado_id: delegadoId,
+    fecha_inicio: fechaInicio,
+    fecha_fin: fechaFin,
   });
   if (error) throw error;
 }
 
 export async function eliminarDelegacion(id: string) {
+  if (!id) {
+    throw new Error("Falta el identificador de la delegación.");
+  }
+
   const { error } = await supabase.from("delegaciones_aprobacion").delete().eq("id", id);
   if (error) throw error;
 }

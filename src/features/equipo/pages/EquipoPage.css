@@ -462,4 +462,59 @@ button:disabled {
 .equipo__tab:focus-visible {
   outline: 2px solid var(--e-navy);
   outline-offset: -2px;
+}/* ==========================================================================
+   Animaciones
+   ========================================================================== */
+
+.equipo {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.equipo__boton-aprobar:active:not(:disabled),
+.equipo__boton-rechazar:active:not(:disabled),
+.equipo__boton-confirmar-rechazo:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.equipo__delegaciones-lista button {
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.equipo__delegaciones-lista button:active {
+  transform: scale(0.94);
+}
+
+.equipo__error,
+.equipo__choque,
+.equipo__minimo-alerta,
+.equipo__rechazo {
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+
+@starting-style {
+  .equipo__error,
+  .equipo__choque,
+  .equipo__minimo-alerta {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+
+  .equipo__rechazo {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .equipo__boton-aprobar,
+  .equipo__boton-rechazar,
+  .equipo__boton-confirmar-rechazo,
+  .equipo__delegaciones-lista button,
+  .equipo__error,
+  .equipo__choque,
+  .equipo__minimo-alerta,
+  .equipo__rechazo {
+    transition: opacity 150ms linear;
+    transform: none !important;
+  }
 }

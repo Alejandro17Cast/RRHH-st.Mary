@@ -34,6 +34,18 @@ function seSolapan(aInicio: string, aFin: string, bInicio: string, bFin: string)
   return !(aFin < bInicio || aInicio > bFin);
 }
 
+function extraerMensaje(err: unknown, fallback: string): string {
+  if (
+    err &&
+    typeof err === "object" &&
+    "message" in err &&
+    typeof (err as { message?: unknown }).message === "string"
+  ) {
+    return (err as { message: string }).message;
+  }
+  return fallback;
+}
+
 export function EquipoPage() {
   const { session, colaborador } = useSession();
   const esRRHH = colaborador?.rol === "RRHH";
@@ -72,7 +84,7 @@ export function EquipoPage() {
       setDelegaciones(misDelegaciones);
     } catch (err) {
       console.error("Error real en cargarTodo:", err);
-      setError("No se pudo cargar la información de tu equipo.");
+      setError(extraerMensaje(err, "No se pudo cargar la información de tu equipo."));
     } finally {
       setLoading(false);
     }
@@ -94,8 +106,8 @@ export function EquipoPage() {
     try {
       await aprobarSolicitudArea(id);
       await cargarTodo();
-    } catch {
-      setError("No se pudo aprobar la solicitud.");
+    } catch (err) {
+      setError(extraerMensaje(err, "No se pudo aprobar la solicitud."));
     } finally {
       setProcesando(null);
     }
@@ -113,8 +125,8 @@ export function EquipoPage() {
       setRechazoAbiertoId(null);
       setMotivoRechazo("");
       await cargarTodo();
-    } catch {
-      setError("No se pudo rechazar la solicitud.");
+    } catch (err) {
+      setError(extraerMensaje(err, "No se pudo rechazar la solicitud."));
     } finally {
       setProcesando(null);
     }
@@ -141,8 +153,8 @@ export function EquipoPage() {
       setDelegacionInicio("");
       setDelegacionFin("");
       await cargarTodo();
-    } catch {
-      setError("No se pudo crear la delegación.");
+    } catch (err) {
+      setError(extraerMensaje(err, "No se pudo crear la delegación."));
     } finally {
       setEnviandoDelegacion(false);
     }
@@ -152,8 +164,8 @@ export function EquipoPage() {
     try {
       await eliminarDelegacion(id);
       await cargarTodo();
-    } catch {
-      setError("No se pudo eliminar la delegación.");
+    } catch (err) {
+      setError(extraerMensaje(err, "No se pudo eliminar la delegación."));
     }
   }
 
