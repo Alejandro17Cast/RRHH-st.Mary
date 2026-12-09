@@ -1,6 +1,7 @@
+import type { Solicitud } from "../formulario/api";
 import { supabase } from "../../lib/supabase";
 import { unoDeRelacion } from "../../utils/supabase-helpers";
-
+import type { RolColaborador } from "../colaboradores/api";
 export type PanelGeneral = {
   totalDiasAcumulados: number;
   personasFueraHoy: number;
@@ -67,109 +68,9 @@ export async function obtenerPanelGeneral(): Promise<PanelGeneral> {
   };
 }
 
-export type RolColaborador = "RRHH" | "ENCARGADO_AREA" | "PERSONAL";
-
-export type ColaboradorConSaldo = {
-  id: string;
-  codigo: string;
-  nombre: string;
-  cargo: string | null;
-  rol: RolColaborador;
-  activo: boolean;
-  tipoPersonalId: string;
-  tipoPersonalNombre: string;
-  areaId: string;
-  areaNombre: string;
-  jefeInmediatoId: string | null;
-  encargadoNombre: string | null;
-  saldo: number;
-};
-
-export async function obtenerTodosLosColaboradores(): Promise<ColaboradorConSaldo[]> {
-  const { data, error } = await supabase
-    .from("colaboradores")
-    .select(
-      "id, codigo, nombre, cargo, rol, activo, tipo_personal_id, area_id, jefe_inmediato_id, tipos_personal(nombre), areas(nombre), jefe:jefe_inmediato_id(nombre)"
-    )
-    .order("nombre");
-
-  if (error) throw error;
-
-  const ids = (data ?? []).map((c) => c.id);
-  if (ids.length === 0) return [];
-
-  const { data: saldos, error: errorSaldos } = await supabase
-    .from("saldo_vacaciones")
-    .select("colaborador_id, saldo_actual")
-    .in("colaborador_id", ids);
-
-  if (errorSaldos) throw errorSaldos;
-
-  const saldoPorId = new Map((saldos ?? []).map((s) => [s.colaborador_id, s.saldo_actual]));
-
-  return (data ?? []).map((c) => ({
-    id: c.id,
-    codigo: c.codigo,
-    nombre: c.nombre,
-    cargo: c.cargo,
-    rol: c.rol,
-    activo: c.activo,
-    tipoPersonalId: c.tipo_personal_id,
-    tipoPersonalNombre:
-      unoDeRelacion(c.tipos_personal as { nombre: string } | { nombre: string }[] | null)?.nombre ?? "—",
-    areaId: c.area_id,
-    areaNombre: unoDeRelacion(c.areas as { nombre: string } | { nombre: string }[] | null)?.nombre ?? "—",
-    jefeInmediatoId: c.jefe_inmediato_id,
-    encargadoNombre: unoDeRelacion(c.jefe as { nombre: string } | { nombre: string }[] | null)?.nombre ?? null,
-    saldo: saldoPorId.get(c.id) ?? 0,
-  }));
-}
-
-export type OpcionSimple = { id: string; nombre: string };
-
-export async function obtenerOpcionesEdicion(): Promise<{ tipos: OpcionSimple[]; areas: OpcionSimple[] }> {
-  const [tiposRes, areasRes] = await Promise.all([
-    supabase.from("tipos_personal").select("id, nombre").eq("activo", true).order("nombre"),
-    supabase.from("areas").select("id, nombre").eq("activo", true).order("nombre"),
-  ]);
-
-  if (tiposRes.error) throw tiposRes.error;
-  if (areasRes.error) throw areasRes.error;
-
-  return { tipos: tiposRes.data ?? [], areas: areasRes.data ?? [] };
-}
-
-export async function actualizarColaborador(
-  id: string,
-  cambios: {
-    nombre: string;
-    cargo: string;
-    codigo: string;
-    tipoPersonalId: string;
-    areaId: string;
-    rol: RolColaborador;
-    jefeInmediatoId: string;
-    activo: boolean;
-  }
-) {
-  const { error } = await supabase
-    .from("colaboradores")
-    .update({
-      nombre: cambios.nombre,
-      cargo: cambios.cargo || null,
-      codigo: cambios.codigo,
-      tipo_personal_id: cambios.tipoPersonalId,
-      area_id: cambios.areaId,
-      rol: cambios.rol,
-      jefe_inmediato_id: cambios.jefeInmediatoId || null,
-      activo: cambios.activo,
-    })
-    .eq("id", id);
-  if (error) throw error;
-}
-
 export type SolicitudParaRRHH = {
   id: string;
+  colaboradorId: string;
   colaboradorNombre: string;
   areaNombre: string;
   tipo: "VACACIONES" | "PERMISO";
@@ -188,7 +89,7 @@ export async function obtenerSolicitudesParaRRHH(): Promise<SolicitudParaRRHH[]>
   const { data, error } = await supabase
     .from("solicitudes")
     .select(
-      "id, tipo, estado, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, duracion, motivo_permiso, observaciones, creado_en, colaboradores!solicitudes_colaborador_id_fkey(nombre, areas(nombre))"
+      "id, colaborador_id, tipo, estado, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, duracion, motivo_permiso, observaciones, creado_en, colaboradores!solicitudes_colaborador_id_fkey(nombre, areas(nombre))"
     )
     .in("estado", ["PENDIENTE", "APROBADA_AREA"])
     .order("creado_en", { ascending: true });
@@ -206,6 +107,7 @@ export async function obtenerSolicitudesParaRRHH(): Promise<SolicitudParaRRHH[]>
 
     return {
       id: s.id,
+      colaboradorId: s.colaborador_id,
       colaboradorNombre: colaborador?.nombre ?? "—",
       areaNombre: area?.nombre ?? "—",
       tipo: s.tipo,
@@ -245,6 +147,7 @@ export async function registrarAjusteSaldo(colaboradorId: string, cantidad: numb
   });
   if (error) throw error;
 }
+
 export type AusenciaColegio = {
   colaboradorNombre: string;
   areaNombre: string;
@@ -291,6 +194,7 @@ export async function obtenerVacacionesAprobadasColegio(): Promise<AusenciaColeg
     };
   });
 }
+
 export type DetalleColaborador = {
   id: string;
   codigo: string;
@@ -412,4 +316,69 @@ export async function crearNotaInterna(colaboradorId: string, nota: string) {
 export async function eliminarNotaInterna(id: string) {
   const { error } = await supabase.from("notas_internas").delete().eq("id", id);
   if (error) throw error;
+}
+
+// Reutiliza el tipo `Solicitud` tal cual (snake_case) para poder pasar el
+// objeto directo a `imprimirSolicitud` sin adaptador; solo se le agregan los
+// datos de despliegue (nombre, área, cargo, jefe) que viven en `colaboradores`.
+export type SolicitudCompleta = Solicitud & {
+  colaboradorNombre: string;
+  areaNombre: string;
+  cargo: string | null;
+  jefeNombre: string | null;
+};
+
+export async function obtenerTodasLasSolicitudes(): Promise<SolicitudCompleta[]> {
+  const { data, error } = await supabase
+    .from("solicitudes")
+    .select(
+      "id, colaborador_id, tipo, estado, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, hora_inicio, hora_fin, duracion, fecha_regreso, motivo_permiso, motivo_otro, observaciones, creado_en, colaboradores!solicitudes_colaborador_id_fkey(nombre, cargo, areas(nombre), jefe:jefe_inmediato_id(nombre))"
+    )
+    .order("creado_en", { ascending: false });
+
+  if (error) throw error;
+
+  return (data ?? []).map((s) => {
+    const colaborador = unoDeRelacion(
+      s.colaboradores as
+        | {
+            nombre: string;
+            cargo: string | null;
+            areas: { nombre: string } | { nombre: string }[] | null;
+            jefe: { nombre: string } | { nombre: string }[] | null;
+          }
+        | {
+            nombre: string;
+            cargo: string | null;
+            areas: { nombre: string } | { nombre: string }[] | null;
+            jefe: { nombre: string } | { nombre: string }[] | null;
+          }[]
+        | null
+    );
+    const area = colaborador ? unoDeRelacion(colaborador.areas) : null;
+    const jefe = colaborador ? unoDeRelacion(colaborador.jefe) : null;
+
+    return {
+      id: s.id,
+      colaborador_id: s.colaborador_id,
+      tipo: s.tipo,
+      estado: s.estado,
+      fecha_inicio: s.fecha_inicio,
+      fecha_fin: s.fecha_fin,
+      dias_solicitados: s.dias_solicitados,
+      fecha_permiso: s.fecha_permiso,
+      hora_inicio: s.hora_inicio,
+      hora_fin: s.hora_fin,
+      duracion: s.duracion,
+      fecha_regreso: s.fecha_regreso,
+      motivo_permiso: s.motivo_permiso,
+      motivo_otro: s.motivo_otro,
+      observaciones: s.observaciones,
+      creado_en: s.creado_en,
+      colaboradorNombre: colaborador?.nombre ?? "—",
+      areaNombre: area?.nombre ?? "—",
+      cargo: colaborador?.cargo ?? null,
+      jefeNombre: jefe?.nombre ?? null,
+    };
+  });
 }

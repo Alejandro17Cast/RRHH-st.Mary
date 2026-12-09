@@ -1,40 +1,222 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+/* ==========================================================================
+   RRHHPage — misma línea visual que Vacaciones/Formulario:
+   fondo suave + tarjetas blancas con sombra difusa + píldoras de color.
+   ========================================================================== */
+
 .rrhh {
+  --r-navy: var(--stm-navy, #123b6d);
+  --r-green: var(--stm-green, #1f8a4c);
+
+  --r-bg: var(--background, #f2f3f7);
+  --r-card: #ffffff;
+  --r-border: #edeef2;
+  --r-text: #14181f;
+  --r-muted: #868c98;
+
+  --r-amber-ink: #92650a;
+  --r-amber-soft: #fbedd3;
+  --r-indigo-ink: #3730a3;
+  --r-indigo-soft: #e0e7ff;
+  --r-rose-ink: #a1322a;
+  --r-rose-soft: #fbe3e1;
+  --r-grey-ink: #374151;
+  --r-grey-soft: #e5e7eb;
+  --r-cyan-ink: #155e75;
+  --r-cyan-soft: #cffafe;
+
+  --r-radius-lg: 1.25rem;
+  --r-radius-md: 0.9rem;
+  --r-radius-pill: 999px;
+  --r-shadow: 0 1px 2px rgba(20, 24, 31, 0.04), 0 14px 32px -12px rgba(20, 24, 31, 0.14);
+
+  font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+  color: var(--r-text);
+  background: var(--r-bg);
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1.5rem clamp(1rem, 3vw, 2rem) 3rem;
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1.25rem;
 }
+
+.rrhh *,
+.rrhh *::before,
+.rrhh *::after {
+  box-sizing: border-box;
+}
+
+.rrhh__header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.rrhh__eyebrow {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--r-muted);
+}
+
+.rrhh__titulo {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--r-text);
+}
+
+/* ==========================================================================
+   Avisos
+   ========================================================================== */
+
+.rrhh__error-accion {
+  background: var(--r-rose-soft);
+  color: var(--r-rose-ink);
+  padding: 0.75rem 1rem;
+  border-radius: var(--r-radius-md);
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.rrhh__aviso-autoaprobacion {
+  background: var(--r-amber-soft);
+  color: var(--r-amber-ink);
+  border: 1px solid color-mix(in srgb, var(--r-amber-ink) 25%, transparent);
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--r-radius-md);
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.rrhh__escalada {
+  background: var(--r-amber-soft);
+  color: var(--r-amber-ink);
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--r-radius-md);
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   Pestañas — estilo CITA (glyph + subrayado), en navy/verde
+   ========================================================================== */
+
+.rrhh__tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 0.3rem;
+  min-height: 2.75rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--r-border);
+  scrollbar-width: thin;
+}
+
+.rrhh__tab {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.9rem 0.2rem;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--r-muted);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.rrhh__tab::before {
+  
+  font-size: 0.95rem;
+  line-height: 1;
+  color: currentColor;
+}
+
+.rrhh__tab:hover {
+  color: var(--r-navy);
+  background: var(--r-bg);
+  border-bottom-color: color-mix(in srgb, var(--r-navy) 30%, var(--r-border));
+}
+
+.rrhh__tab--activa {
+  color: var(--r-navy);
+  background: color-mix(in srgb, var(--r-navy) 7%, white);
+  border-bottom-color: var(--r-navy);
+  font-weight: 700;
+}
+
+.rrhh__tab-contador {
+  background: var(--r-navy);
+  color: white;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--r-radius-pill);
+}
+
+.rrhh__tab:focus-visible {
+  outline: 2px solid var(--r-navy);
+  outline-offset: -2px;
+}
+
+.rrhh__panel-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+/* ==========================================================================
+   Tarjetas de resumen (estilo stat-card)
+   ========================================================================== */
 
 .rrhh__panel {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 1rem;
 }
 
 .rrhh__tarjeta {
-  background: white;
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  padding: 1rem;
+  background: var(--r-card);
+  border: 1px solid var(--r-border);
+  border-radius: var(--r-radius-lg);
+  padding: 1.1rem 1.25rem;
+  box-shadow: var(--r-shadow);
 }
 
 .rrhh__tarjeta--principal {
-  background: var(--stm-navy);
+  background: var(--r-navy);
   color: white;
-  border-color: var(--stm-navy);
+  border-color: var(--r-navy);
 }
 
 .rrhh__tarjeta-etiqueta {
   display: block;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
-  opacity: 0.7;
-  margin-bottom: 0.25rem;
+  letter-spacing: 0.05em;
+  font-weight: 700;
+  opacity: 0.75;
+  margin-bottom: 0.3rem;
 }
 
 .rrhh__tarjeta-valor {
-  font-size: 1.5rem;
-  font-weight: 700;
+  font-size: 1.7rem;
+  font-weight: 800;
 }
 
 .rrhh__desglose {
@@ -44,54 +226,87 @@
 }
 
 .rrhh__desglose-bloque {
-  background: white;
-  border: 1px solid var(--border);
-  border-radius: 1rem;
+  background: var(--r-card);
+  border: 1px solid var(--r-border);
+  border-radius: var(--r-radius-lg);
   padding: 1.25rem;
+  box-shadow: var(--r-shadow);
 }
 
 .rrhh__desglose-bloque h3 {
   margin: 0 0 0.75rem;
   font-size: 0.95rem;
-  color: var(--stm-navy);
+  font-weight: 700;
+  color: var(--r-text);
 }
 
 .rrhh__desglose-fila {
   display: flex;
   justify-content: space-between;
   font-size: 0.85rem;
-  padding: 0.35rem 0;
-  border-bottom: 1px solid var(--border);
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--r-border);
 }
 
 .rrhh__desglose-fila:last-child {
   border-bottom: none;
 }
 
+/* ==========================================================================
+   Secciones genéricas (una por pestaña)
+   ========================================================================== */
+
 .rrhh__seccion {
-  background: white;
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  padding: 1.25rem;
+  background: var(--r-card);
+  border: 1px solid var(--r-border);
+  border-radius: var(--r-radius-lg);
+  padding: 1.5rem;
+  box-shadow: var(--r-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
 }
+
+.rrhh__vacio {
+  color: var(--r-muted);
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+/* ==========================================================================
+   Filtros y tabla (pestaña Solicitudes)
+   ========================================================================== */
 
 .rrhh__filtros {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
-  margin-bottom: 1rem;
 }
 
 .rrhh__filtros select,
 .rrhh__filtros input {
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--border);
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--r-radius-md);
+  border: 1px solid var(--r-border);
+  background: var(--r-bg);
   font-size: 0.85rem;
+  font-family: inherit;
+  color: var(--r-text);
+}
+
+.rrhh__filtros input:focus,
+.rrhh__filtros select:focus {
+  outline: none;
+  background: #fff;
+  border-color: var(--r-navy);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--r-navy) 12%, transparent);
 }
 
 .rrhh__tabla-wrap {
+  overflow: hidden;
   overflow-x: auto;
+  border-radius: var(--r-radius-md);
+  border: 1px solid var(--r-border);
 }
 
 .rrhh__tabla {
@@ -102,29 +317,39 @@
 
 .rrhh__tabla th,
 .rrhh__tabla td {
-  padding: 0.7rem 0.9rem;
+  padding: 0.75rem 1rem;
   text-align: left;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--r-border);
   font-size: 0.85rem;
 }
 
 .rrhh__tabla th {
-  background: #f1f2f5;
-  color: var(--muted);
-  font-weight: 600;
+  background: var(--r-bg);
+  color: var(--r-muted);
+  font-weight: 700;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   cursor: pointer;
   user-select: none;
 }
 
+.rrhh__tabla tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.rrhh__tabla tbody tr:hover {
+  background: var(--r-bg);
+}
+
 .rrhh__saldo--negativo {
-  color: #b91c1c;
-  font-weight: 600;
+  color: var(--r-rose-ink);
+  font-weight: 700;
 }
-.rrhh__vacio {
-  color: var(--muted);
-  font-size: 0.9rem;
-  margin: 0;
-}
+
+/* ==========================================================================
+   Lista de solicitudes (pestaña Aprobación final)
+   ========================================================================== */
 
 .rrhh__lista {
   display: flex;
@@ -133,9 +358,9 @@
 }
 
 .rrhh__solicitud {
-  border: 1px solid var(--border);
-  border-radius: 0.85rem;
-  padding: 1rem;
+  border: 1px solid var(--r-border);
+  border-radius: var(--r-radius-md);
+  padding: 1.1rem 1.25rem;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -144,18 +369,18 @@
 .rrhh__solicitud-info {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.3rem;
 }
 
 .rrhh__solicitud-nombre {
   margin: 0;
-  font-weight: 600;
-  font-size: 0.9rem;
+  font-weight: 700;
+  font-size: 0.92rem;
 }
 
 .rrhh__solicitud-area {
-  font-weight: 400;
-  color: var(--muted);
+  font-weight: 500;
+  color: var(--r-muted);
 }
 
 .rrhh__solicitud-detalle {
@@ -166,14 +391,14 @@
 .rrhh__solicitud-origen {
   margin: 0;
   font-size: 0.75rem;
-  color: var(--stm-navy);
-  font-style: italic;
+  color: var(--r-navy);
+  font-weight: 600;
 }
 
 .rrhh__solicitud-obs {
   margin: 0;
   font-size: 0.8rem;
-  color: var(--muted);
+  color: var(--r-muted);
 }
 
 .rrhh__solicitud-acciones {
@@ -181,25 +406,41 @@
   gap: 0.6rem;
 }
 
+/* ==========================================================================
+   Botones
+   ========================================================================== */
+
 .rrhh__boton-aprobar,
 .rrhh__boton-rechazar,
 .rrhh__boton-confirmar-rechazo {
   border: none;
-  padding: 0.5rem 1rem;
-  border-radius: 0.5rem;
+  padding: 0.55rem 1.1rem;
+  border-radius: var(--r-radius-pill);
   font-size: 0.8rem;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.12s ease, filter 0.12s ease;
 }
 
 .rrhh__boton-aprobar {
-  background: var(--stm-green);
+  background: var(--r-green);
   color: white;
+  box-shadow: 0 8px 16px -8px color-mix(in srgb, var(--r-green) 55%, transparent);
+}
+
+.rrhh__boton-aprobar:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
 }
 
 .rrhh__boton-rechazar {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--r-rose-soft);
+  color: var(--r-rose-ink);
+}
+
+.rrhh__boton-rechazar:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--r-rose-soft) 70%, white);
 }
 
 .rrhh__rechazo {
@@ -210,51 +451,97 @@
 
 .rrhh__rechazo textarea {
   padding: 0.6rem 0.75rem;
-  border-radius: 0.6rem;
-  border: 1px solid var(--border);
+  border-radius: var(--r-radius-md);
+  border: 1px solid var(--r-border);
   font-size: 0.85rem;
   font-family: inherit;
+  background: var(--r-bg);
 }
 
 .rrhh__boton-confirmar-rechazo {
   align-self: flex-start;
-  background: #991b1b;
+  background: var(--r-rose-ink);
   color: white;
 }
 
-button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-.rrhh__error-accion {
-  background: #fee2e2;
-  color: #991b1b;
-  padding: 0.75rem 1rem;
-  border-radius: 0.75rem;
-  margin: 0;
-  font-size: 0.85rem;
-}
-.rrhh__boton-exportar {
-  border: none;
-  background: var(--stm-green);
-  color: white;
-  padding: 0.5rem 1rem;
-  border-radius: 0.5rem;
-  font-size: 0.85rem;
-  font-weight: 600;
+.rrhh__boton-exportar,
+.rrhh__boton-pdf {
+  border: 1px solid var(--r-border);
+  background: var(--r-card);
+  color: var(--r-navy);
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--r-radius-pill);
+  font-size: 0.78rem;
+  font-weight: 700;
   cursor: pointer;
-}.rrhh__ajuste-form {
+  font-family: inherit;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.rrhh__boton-exportar {
+  background: var(--r-green);
+  color: white;
+  border-color: var(--r-green);
+}
+
+.rrhh__boton-pdf:hover {
+  background: var(--r-bg);
+  border-color: var(--r-navy);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+  transform: none !important;
+}
+
+/* ==========================================================================
+   Badges de estado (pestaña Solicitudes)
+   ========================================================================== */
+
+.rrhh__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.28rem 0.75rem;
+  border-radius: var(--r-radius-pill);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.rrhh__badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.rrhh__badge--pendiente { background: var(--r-amber-soft); color: var(--r-amber-ink); }
+.rrhh__badge--aprobada_area { background: var(--r-indigo-soft); color: var(--r-indigo-ink); }
+.rrhh__badge--aprobada { background: color-mix(in srgb, var(--r-green) 16%, white); color: color-mix(in srgb, var(--r-green) 70%, black); }
+.rrhh__badge--rechazada { background: var(--r-rose-soft); color: var(--r-rose-ink); }
+.rrhh__badge--cancelada { background: var(--r-grey-soft); color: var(--r-grey-ink); }
+.rrhh__badge--disfrutada { background: var(--r-cyan-soft); color: var(--r-cyan-ink); }
+
+/* ==========================================================================
+   Formulario de ajuste manual
+   ========================================================================== */
+
+.rrhh__ajuste-form {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
+  gap: 1.1rem;
   align-items: flex-end;
 }
 
 .rrhh__campo {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-  font-size: 0.85rem;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--r-muted);
   flex: 1;
   min-width: 160px;
 }
@@ -263,26 +550,52 @@ button:disabled {
   flex-basis: 100%;
 }
 
+.rrhh__campo--checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .rrhh__campo select,
 .rrhh__campo input,
 .rrhh__campo textarea {
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--border);
-  font-size: 0.85rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--r-radius-md);
+  border: 1px solid var(--r-border);
+  background: var(--r-bg);
+  font-size: 0.88rem;
+  font-weight: 400;
   font-family: inherit;
+  color: var(--r-text);
 }
+
+.rrhh__campo select:focus,
+.rrhh__campo input:focus,
+.rrhh__campo textarea:focus {
+  outline: none;
+  background: #fff;
+  border-color: var(--r-navy);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--r-navy) 12%, transparent);
+}
+
+/* ==========================================================================
+   Otros (usados por vistas relacionadas de colaboradores, se mantienen)
+   ========================================================================== */
+
 .rrhh__fila-inactiva {
   opacity: 0.55;
 }
 
 .rrhh__boton-editar {
   border: none;
-  background: var(--background);
-  padding: 0.35rem 0.7rem;
-  border-radius: 0.4rem;
+  background: var(--r-bg);
+  padding: 0.4rem 0.8rem;
+  border-radius: var(--r-radius-pill);
   font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--r-navy);
   cursor: pointer;
+  font-family: inherit;
 }
 
 .rrhh__edicion {
@@ -290,13 +603,100 @@ button:disabled {
   flex-wrap: wrap;
   gap: 1rem;
   align-items: flex-end;
-  background: var(--background);
+  background: var(--r-bg);
   padding: 1rem;
-  border-radius: 0.75rem;
+  border-radius: var(--r-radius-md);
 }
 
-.rrhh__campo--checkbox {
-  flex-direction: row;
+/* ==========================================================================
+   Responsive
+   ========================================================================== */
+
+@media (max-width: 600px) {
+  .rrhh__solicitud-acciones {
+    flex-wrap: wrap;
+  }
+
+  .rrhh__boton-aprobar,
+  .rrhh__boton-rechazar {
+    flex: 1;
+    text-align: center;
+  }
+}
+.rrhh__colab-nota {
+  margin: -0.5rem 0 1rem;
+  font-size: 0.8rem;
+  color: var(--r-muted);
+}
+
+.rrhh__colab-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+}
+
+.rrhh__colab-exito {
+  background: color-mix(in srgb, var(--r-green) 14%, white);
+  color: color-mix(in srgb, var(--r-green) 65%, black);
+  padding: 0.75rem 1rem;
+  border-radius: var(--r-radius-md);
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.rrhh__ajuste-modo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--r-text);
+  flex-basis: 100%;
+}
+
+.rrhh__ajuste-modo label {
+  display: flex;
   align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+}
+
+.rrhh__ajuste-modo input[type="radio"] {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--r-navy);
+  cursor: pointer;
+}
+
+.rrhh__ajuste-areas {
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
+  margin-top: 0.3rem;
+}
+
+.rrhh__ajuste-area-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.8rem;
+  border-radius: var(--r-radius-pill);
+  border: 1px solid var(--r-border);
+  background: var(--r-bg);
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-transform: none;
+}
+
+.rrhh__ajuste-area-chip input[type="checkbox"] {
+  accent-color: var(--r-navy);
+  cursor: pointer;
+}
+
+.rrhh__ayuda-ajuste {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--r-muted);
+  flex-basis: 100%;
 }

@@ -1,6 +1,5 @@
 import ExcelJS from "exceljs";
-import type { ColaboradorConSaldo } from "./api";
-
+import type { ColaboradorConSaldo } from "../colaboradores/api";
 function slug(texto: string) {
   return texto
     .toLowerCase()
