@@ -345,3 +345,46 @@
   outline: 2px solid var(--c-navy);
   outline-offset: -2px;
 }
+/* ==========================================================================
+   Animaciones
+   ========================================================================== */
+
+.configuracion {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.configuracion__boton-guardar,
+.configuracion__boton-agregar,
+.configuracion__boton-eliminar {
+  transition: transform 120ms ease, filter 120ms ease, background 120ms ease;
+}
+
+.configuracion__boton-guardar:active:not(:disabled),
+.configuracion__boton-agregar:active:not(:disabled),
+.configuracion__boton-eliminar:active {
+  transform: scale(0.96);
+}
+
+.configuracion__error,
+.configuracion__exito {
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+
+@starting-style {
+  .configuracion__error,
+  .configuracion__exito {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .configuracion__boton-guardar,
+  .configuracion__boton-agregar,
+  .configuracion__boton-eliminar,
+  .configuracion__error,
+  .configuracion__exito {
+    transition: opacity 150ms linear;
+    transform: none !important;
+  }
+}

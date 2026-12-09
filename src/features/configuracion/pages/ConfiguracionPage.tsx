@@ -19,6 +19,29 @@ import "./ConfiguracionPage.css";
 
 type Tab = "tipos" | "areas" | "feriados" | "general";
 
+function extraerMensaje(err: unknown, fallback: string): string {
+  if (
+    err &&
+    typeof err === "object" &&
+    "message" in err &&
+    typeof (err as { message?: unknown }).message === "string"
+  ) {
+    return (err as { message: string }).message;
+  }
+  return fallback;
+}
+
+/** Traduce códigos de error comunes de Postgres a un mensaje legible. */
+function mensajeAmigable(err: unknown, fallback: string): string {
+  console.error(err);
+  const codigo =
+    err && typeof err === "object" && "code" in err ? (err as { code?: string }).code : undefined;
+
+  if (codigo === "23505") return "Ya existe un registro con ese nombre o fecha.";
+  if (codigo === "23514") return "Uno de los valores no cumple el formato esperado.";
+  return extraerMensaje(err, fallback);
+}
+
 export function ConfiguracionPage() {
   const [tab, setTab] = useState<Tab>("tipos");
 
@@ -32,11 +55,17 @@ export function ConfiguracionPage() {
   const [nuevoTipoNombre, setNuevoTipoNombre] = useState("");
   const [nuevoTipoDias, setNuevoTipoDias] = useState("");
   const [nuevoTipoPrefijo, setNuevoTipoPrefijo] = useState("");
+  const [creandoTipo, setCreandoTipo] = useState(false);
+  const [guardandoTipoId, setGuardandoTipoId] = useState<string | null>(null);
 
   const [nuevaAreaNombre, setNuevaAreaNombre] = useState("");
+  const [creandoArea, setCreandoArea] = useState(false);
+  const [guardandoAreaId, setGuardandoAreaId] = useState<string | null>(null);
 
   const [nuevoFeriadoFecha, setNuevoFeriadoFecha] = useState("");
   const [nuevoFeriadoNombre, setNuevoFeriadoNombre] = useState("");
+  const [creandoFeriado, setCreandoFeriado] = useState(false);
+  const [eliminandoFeriadoId, setEliminandoFeriadoId] = useState<string | null>(null);
 
   const [limiteAcumulacion, setLimiteAcumulacion] = useState("");
   const [diasEscalamiento, setDiasEscalamiento] = useState("");
@@ -56,8 +85,7 @@ export function ConfiguracionPage() {
       setLimiteAcumulacion(miConfigGeneral.limiteAcumulacionDias?.toString() ?? "");
       setDiasEscalamiento(miConfigGeneral.diasEscalamiento?.toString() ?? "");
     } catch (err) {
-      console.error("Error cargando configuración:", err);
-      setError("No se pudo cargar la configuración.");
+      setError(mensajeAmigable(err, "No se pudo cargar la configuración."));
     } finally {
       setLoading(false);
     }
@@ -78,35 +106,59 @@ export function ConfiguracionPage() {
   }
 
   async function guardarTipo(tipo: TipoPersonal) {
+    const nombre = tipo.nombre.trim();
+
+    if (!nombre) {
+      setError("El nombre del tipo de personal no puede quedar vacío.");
+      return;
+    }
+    if (!Number.isFinite(tipo.diasPorAnio) || tipo.diasPorAnio <= 0) {
+      setError("Los días por año deben ser un número mayor que cero.");
+      return;
+    }
+
+    setGuardandoTipoId(tipo.id);
     try {
       await actualizarTipoPersonal(tipo.id, {
-        nombre: tipo.nombre,
+        nombre,
         diasPorAnio: tipo.diasPorAnio,
         prefijoCodigo: tipo.prefijoCodigo ?? "",
         activo: tipo.activo,
       });
       mostrarExito("Tipo de personal actualizado.");
-    } catch {
-      setError("No se pudo guardar el tipo de personal.");
+    } catch (err) {
+      setError(mensajeAmigable(err, "No se pudo guardar el tipo de personal."));
+    } finally {
+      setGuardandoTipoId(null);
     }
   }
 
   async function handleCrearTipo() {
+    const nombre = nuevoTipoNombre.trim();
     const dias = Number(nuevoTipoDias.replace(",", "."));
-    if (!nuevoTipoNombre.trim() || !dias) {
-      setError("Escribe un nombre y una cantidad de días válida.");
+    const prefijo = nuevoTipoPrefijo.trim();
+
+    if (!nombre) {
+      setError("Escribe el nombre del tipo de personal.");
+      return;
+    }
+    if (Number.isNaN(dias) || dias <= 0) {
+      setError("Escribe una cantidad de días por año mayor que cero.");
       return;
     }
 
+    setCreandoTipo(true);
     try {
-      await crearTipoPersonal({ nombre: nuevoTipoNombre, diasPorAnio: dias, prefijoCodigo: nuevoTipoPrefijo });
+      await crearTipoPersonal({ nombre, diasPorAnio: dias, prefijoCodigo: prefijo });
       setNuevoTipoNombre("");
       setNuevoTipoDias("");
       setNuevoTipoPrefijo("");
       mostrarExito("Tipo de personal creado.");
       await cargarTodo();
-    } catch {
-      setError("No se pudo crear el tipo de personal.");
+    } catch (err) {
+      setError(mensajeAmigable(err, "No se pudo crear el tipo de personal."));
+    } finally {
+      setCreandoTipo(false);
     }
   }
 
@@ -115,58 +167,85 @@ export function ConfiguracionPage() {
   }
 
   async function guardarArea(area: Area) {
+    const nombre = area.nombre.trim();
+
+    if (!nombre) {
+      setError("El nombre del área no puede quedar vacío.");
+      return;
+    }
+    if (area.minimoPersonal !== null && (!Number.isInteger(area.minimoPersonal) || area.minimoPersonal < 0)) {
+      setError("El mínimo de personal debe ser un número entero de 0 o más (o déjalo vacío).");
+      return;
+    }
+
+    setGuardandoAreaId(area.id);
     try {
       await actualizarArea(area.id, {
-        nombre: area.nombre,
+        nombre,
         minimoPersonal: area.minimoPersonal,
         activo: area.activo,
       });
       mostrarExito("Área actualizada.");
-    } catch {
-      setError("No se pudo guardar el área.");
+    } catch (err) {
+      setError(mensajeAmigable(err, "No se pudo guardar el área."));
+    } finally {
+      setGuardandoAreaId(null);
     }
   }
 
   async function handleCrearArea() {
-    if (!nuevaAreaNombre.trim()) {
+    const nombre = nuevaAreaNombre.trim();
+
+    if (!nombre) {
       setError("Escribe el nombre del área.");
       return;
     }
 
+    setCreandoArea(true);
     try {
-      await crearArea(nuevaAreaNombre);
+      await crearArea(nombre);
       setNuevaAreaNombre("");
       mostrarExito("Área creada.");
       await cargarTodo();
-    } catch {
-      setError("No se pudo crear el área.");
+    } catch (err) {
+      setError(mensajeAmigable(err, "No se pudo crear el área."));
+    } finally {
+      setCreandoArea(false);
     }
   }
 
   async function handleCrearFeriado() {
-    if (!nuevoFeriadoFecha || !nuevoFeriadoNombre.trim()) {
+    const nombre = nuevoFeriadoNombre.trim();
+
+    if (!nuevoFeriadoFecha || !nombre) {
       setError("Completa la fecha y el nombre del feriado.");
       return;
     }
 
+    setCreandoFeriado(true);
     try {
-      await crearFeriado(nuevoFeriadoFecha, nuevoFeriadoNombre);
+      await crearFeriado(nuevoFeriadoFecha, nombre);
       setNuevoFeriadoFecha("");
       setNuevoFeriadoNombre("");
       mostrarExito("Feriado agregado.");
       await cargarTodo();
-    } catch {
-      setError("No se pudo crear el feriado.");
+    } catch (err) {
+      setError(mensajeAmigable(err, "No se pudo crear el feriado."));
+    } finally {
+      setCreandoFeriado(false);
     }
   }
 
   async function handleEliminarFeriado(id: string) {
+    setEliminandoFeriadoId(id);
     try {
       await eliminarFeriado(id);
       mostrarExito("Feriado eliminado.");
       await cargarTodo();
-    } catch {
-      setError("No se pudo eliminar el feriado.");
+    } catch (err) {
+      setError(mensajeAmigable(err, "No se pudo eliminar el feriado."));
+    } finally {
+      setEliminandoFeriadoId(null);
     }
   }
 
@@ -174,8 +253,15 @@ export function ConfiguracionPage() {
     const limite = limiteAcumulacion.trim() === "" ? null : Number(limiteAcumulacion.replace(",", "."));
     const escalamiento = diasEscalamiento.trim() === "" ? null : Number(diasEscalamiento);
 
-    if ((limite !== null && Number.isNaN(limite)) || (escalamiento !== null && Number.isNaN(escalamiento))) {
-      setError("Escribe números válidos (o deja el campo vacío para quitar el límite).");
+    if (limite !== null && (Number.isNaN(limite) || limite < 0)) {
+      setError("El límite de acumulación debe ser un número de 0 o más (o déjalo vacío).");
+      return;
+    }
+    if (
+      escalamiento !== null &&
+      (Number.isNaN(escalamiento) || !Number.isInteger(escalamiento) || escalamiento < 0)
+    ) {
+      setError("Los días de escalamiento deben ser un número entero de 0 o más (o déjalo vacío).");
       return;
     }
 
@@ -183,8 +269,8 @@ export function ConfiguracionPage() {
     try {
       await actualizarConfiguracionGeneral({ limiteAcumulacionDias: limite, diasEscalamiento: escalamiento });
       mostrarExito("Configuración general guardada.");
-    } catch {
-      setError("No se pudo guardar la configuración general.");
+    } catch (err) {
+      setError(mensajeAmigable(err, "No se pudo guardar la configuración general."));
     } finally {
       setGuardandoGeneral(false);
     }
@@ -294,8 +380,13 @@ export function ConfiguracionPage() {
                       />
                     </td>
                     <td>
-                      <button type="button" className="configuracion__boton-guardar" onClick={() => guardarTipo(t)}>
-                        Guardar
+                      <button
+                        type="button"
+                        className="configuracion__boton-guardar"
+                        disabled={guardandoTipoId === t.id}
+                        onClick={() => guardarTipo(t)}
+                      >
+                        {guardandoTipoId === t.id ? "Guardando…" : "Guardar"}
                       </button>
                     </td>
                   </tr>
@@ -327,8 +418,13 @@ export function ConfiguracionPage() {
                 onChange={(e) => setNuevoTipoPrefijo(e.target.value)}
               />
             </label>
-            <button type="button" className="configuracion__boton-agregar" onClick={handleCrearTipo}>
-              Agregar tipo
+            <button
+              type="button"
+              className="configuracion__boton-agregar"
+              onClick={handleCrearTipo}
+              disabled={creandoTipo}
+            >
+              {creandoTipo ? "Agregando…" : "Agregar tipo"}
             </button>
           </div>
         </section>
@@ -378,8 +474,13 @@ export function ConfiguracionPage() {
                       />
                     </td>
                     <td>
-                      <button type="button" className="configuracion__boton-guardar" onClick={() => guardarArea(a)}>
-                        Guardar
+                      <button
+                        type="button"
+                        className="configuracion__boton-guardar"
+                        disabled={guardandoAreaId === a.id}
+                        onClick={() => guardarArea(a)}
+                      >
+                        {guardandoAreaId === a.id ? "Guardando…" : "Guardar"}
                       </button>
                     </td>
                   </tr>
@@ -393,8 +494,13 @@ export function ConfiguracionPage() {
               Nombre del área nueva
               <input type="text" value={nuevaAreaNombre} onChange={(e) => setNuevaAreaNombre(e.target.value)} />
             </label>
-            <button type="button" className="configuracion__boton-agregar" onClick={handleCrearArea}>
-              Agregar área
+            <button
+              type="button"
+              className="configuracion__boton-agregar"
+              onClick={handleCrearArea}
+              disabled={creandoArea}
+            >
+              {creandoArea ? "Agregando…" : "Agregar área"}
             </button>
           </div>
         </section>
@@ -425,9 +531,10 @@ export function ConfiguracionPage() {
                         <button
                           type="button"
                           className="configuracion__boton-eliminar"
+                          disabled={eliminandoFeriadoId === f.id}
                           onClick={() => handleEliminarFeriado(f.id)}
                         >
-                          Eliminar
+                          {eliminandoFeriadoId === f.id ? "Eliminando…" : "Eliminar"}
                         </button>
                       </td>
                     </tr>
@@ -446,8 +553,13 @@ export function ConfiguracionPage() {
               Nombre del feriado
               <input type="text" value={nuevoFeriadoNombre} onChange={(e) => setNuevoFeriadoNombre(e.target.value)} />
             </label>
-            <button type="button" className="configuracion__boton-agregar" onClick={handleCrearFeriado}>
-              Agregar feriado
+            <button
+              type="button"
+              className="configuracion__boton-agregar"
+              onClick={handleCrearFeriado}
+              disabled={creandoFeriado}
+            >
+              {creandoFeriado ? "Agregando…" : "Agregar feriado"}
             </button>
           </div>
         </section>
