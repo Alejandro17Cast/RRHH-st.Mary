@@ -174,3 +174,65 @@
   gap: 0.5rem;
 } 
 
+/* ==========================================================================
+   Animaciones
+   ========================================================================== */
+
+.colaboradores {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.colaboradores__boton,
+.colaboradores__boton-exportar,
+.colaboradores__boton-editar {
+  transition: transform 120ms ease, filter 120ms ease;
+}
+
+.colaboradores__boton:active:not(:disabled),
+.colaboradores__boton-exportar:active:not(:disabled),
+.colaboradores__boton-editar:active {
+  transform: scale(0.96);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .colaboradores__boton:hover:not(:disabled),
+  .colaboradores__boton-exportar:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+}
+
+.colaboradores__error,
+.colaboradores__exito {
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+
+@starting-style {
+  .colaboradores__error,
+  .colaboradores__exito {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.colaboradores__edicion {
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+
+@starting-style {
+  .colaboradores__edicion {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .colaboradores__boton,
+  .colaboradores__boton-exportar,
+  .colaboradores__boton-editar,
+  .colaboradores__error,
+  .colaboradores__exito,
+  .colaboradores__edicion {
+    transition: opacity 150ms linear;
+    transform: none !important;
+  }
+}

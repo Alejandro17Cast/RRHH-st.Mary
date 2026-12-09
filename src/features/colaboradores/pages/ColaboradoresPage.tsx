@@ -32,6 +32,9 @@ type FormularioEdicion = {
   activo: boolean;
 };
 
+const CODIGO_REGEX = /^(AC|AD)\d{3,4}$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function extraerMensaje(err: unknown, fallback: string): string {
   if (
     err &&
@@ -42,6 +45,16 @@ function extraerMensaje(err: unknown, fallback: string): string {
     return (err as { message: string }).message;
   }
   return fallback;
+}
+
+/** Traduce códigos de error comunes de Postgres a un mensaje legible. */
+function mensajeAmigable(err: unknown, fallback: string): string {
+  const codigo =
+    err && typeof err === "object" && "code" in err ? (err as { code?: string }).code : undefined;
+
+  if (codigo === "23505") return "Ya existe un colaborador con ese código o correo.";
+  if (codigo === "23514") return "El código no cumple el formato esperado (AC### o AD###).";
+  return extraerMensaje(err, fallback);
 }
 
 export function ColaboradoresPage() {
@@ -58,6 +71,7 @@ export function ColaboradoresPage() {
   const [filtroTipo, setFiltroTipo] = useState("");
   const [busqueda, setBusqueda] = useState("");
   const [orden, setOrden] = useState<Orden>("nombre");
+  const [exportando, setExportando] = useState(false);
 
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<FormularioEdicion | null>(null);
@@ -85,7 +99,7 @@ export function ColaboradoresPage() {
       setColaboradores(misColaboradores);
       setOpciones(misOpciones);
     } catch (err) {
-      setError(extraerMensaje(err, "No se pudo cargar la información."));
+      setError(mensajeAmigable(err, "No se pudo cargar la información."));
     } finally {
       setLoading(false);
     }
@@ -104,21 +118,40 @@ export function ColaboradoresPage() {
   async function handleCrear(event: FormEvent) {
     event.preventDefault();
 
-    if (
-      !nuevo.email ||
-      !nuevo.password ||
-      !nuevo.nombre ||
-      !nuevo.codigo ||
-      !nuevo.tipoPersonalId ||
-      !nuevo.areaId
-    ) {
+    const email = nuevo.email.trim();
+    const password = nuevo.password;
+    const nombre = nuevo.nombre.trim();
+    const codigo = nuevo.codigo.trim().toUpperCase();
+    const cargo = nuevo.cargo.trim();
+
+    if (!email || !password || !nombre || !codigo || !nuevo.tipoPersonalId || !nuevo.areaId) {
       setError("Completa correo, contraseña, nombre, código, tipo de personal y área.");
+      return;
+    }
+
+    if (!EMAIL_REGEX.test(email)) {
+      setError("Escribe un correo electrónico válido.");
+      return;
+    }
+
+    if (password.length < 6) {
+      setError("La contraseña debe tener al menos 6 caracteres.");
+      return;
+    }
+
+    if (nombre.length < 3) {
+      setError("Escribe el nombre completo del colaborador.");
+      return;
+    }
+
+    if (!CODIGO_REGEX.test(codigo)) {
+      setError("El código debe tener el formato AC### o AD### (3 o 4 dígitos).");
       return;
     }
 
     setCreando(true);
     try {
-      await crearColaborador(nuevo);
+      await crearColaborador({ ...nuevo, email, password, nombre, codigo, cargo });
       setNuevo({
         email: "",
         password: "",
@@ -135,7 +168,7 @@ export function ColaboradoresPage() {
       );
       await cargarTodo();
     } catch (err) {
-      setError(extraerMensaje(err, "No se pudo crear el colaborador."));
+      setError(mensajeAmigable(err, "No se pudo crear el colaborador."));
     } finally {
       setCreando(false);
     }
@@ -163,16 +196,45 @@ export function ColaboradoresPage() {
   async function handleGuardarEdicion() {
     if (!editandoId || !editForm) return;
 
+    const nombre = editForm.nombre.trim();
+    const codigo = editForm.codigo.trim().toUpperCase();
+
+    if (!nombre) {
+      setError("El nombre no puede quedar vacío.");
+      return;
+    }
+
+    if (!CODIGO_REGEX.test(codigo)) {
+      setError("El código debe tener el formato AC### o AD### (3 o 4 dígitos).");
+      return;
+    }
+
     setGuardandoEdicion(true);
     try {
-      await actualizarColaborador(editandoId, editForm);
+      await actualizarColaborador(editandoId, { ...editForm, nombre, codigo });
       cerrarEdicion();
       mostrarExito("Colaborador actualizado.");
       await cargarTodo();
     } catch (err) {
-      setError(extraerMensaje(err, "No se pudo guardar los cambios."));
+      setError(mensajeAmigable(err, "No se pudo guardar los cambios."));
     } finally {
       setGuardandoEdicion(false);
+    }
+  }
+
+  async function handleExportar() {
+    if (colaboradoresFiltrados.length === 0) {
+      setError("No hay colaboradores para exportar con el filtro actual.");
+      return;
+    }
+
+    setExportando(true);
+    try {
+      await exportarColaboradoresAExcel(colaboradoresFiltrados, filtroArea || "todas-las-areas");
+    } catch (err) {
+      setError(mensajeAmigable(err, "No se pudo generar el archivo de Excel."));
+    } finally {
+      setExportando(false);
     }
   }
 
@@ -360,9 +422,10 @@ export function ColaboradoresPage() {
           <button
             type="button"
             className="colaboradores__boton-exportar"
-            onClick={() => exportarColaboradoresAExcel(colaboradoresFiltrados, filtroArea || "todas-las-areas")}
+            onClick={handleExportar}
+            disabled={exportando}
           >
-            Exportar a Excel
+            {exportando ? "Generando…" : "Exportar a Excel"}
           </button>
         </div>
 
