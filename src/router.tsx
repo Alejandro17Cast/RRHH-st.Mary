@@ -1,3 +1,4 @@
+// src/router.tsx
 import { Navigate, Route, Routes } from "react-router-dom";
 import { LoginPage } from "./auth/LoginPage";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
@@ -12,6 +13,7 @@ import { CalendarioColegioPage } from "./features/rrhh/pages/CalendarioColegioPa
 import { DetalleColaboradorPage } from "./features/rrhh/pages/DetalleColaboradorPage";
 import { ReconocimientosPage } from "./features/reconocimientos/pages/ReconocimientosPage";
 import { ColaboradoresPage } from "./features/colaboradores/pages/ColaboradoresPage";
+import { ReportesPage } from "./features/reportes/pages/ReportesPage";
 
 export function AppRouter() {
   return (
@@ -41,6 +43,14 @@ export function AppRouter() {
           element={
             <ProtectedRoute roles={["RRHH"]}>
               <RRHHPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/reportes"
+          element={
+            <ProtectedRoute roles={["RRHH"]}>
+              <ReportesPage />
             </ProtectedRoute>
           }
         />
