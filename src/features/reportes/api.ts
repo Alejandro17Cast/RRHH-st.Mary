@@ -56,11 +56,11 @@ export async function obtenerReporteSolicitudes(
     .select(
       "id, tipo, estado, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, duracion, motivo_permiso, creado_en, colaboradores!solicitudes_colaborador_id_fkey(nombre, area_id, areas(nombre))"
     )
-    // Una solicitud "cae" en el periodo si su rango de disfrute (vacaciones) o
-    // su fecha (permiso) se solapa con [desde, hasta] — se filtra por cuándo
-    // ocurrió la ausencia, no por cuándo se creó la solicitud.
+    // Una solicitud "cae" en el periodo si su rango de disfrute (vacaciones,
+    // subsidio) o su fecha (permiso) se solapa con [desde, hasta] — se filtra
+    // por cuándo ocurrió la ausencia, no por cuándo se creó la solicitud.
     .or(
-      `and(tipo.eq.VACACIONES,fecha_inicio.lte.${filtros.hasta},fecha_fin.gte.${filtros.desde}),and(tipo.eq.PERMISO,fecha_permiso.gte.${filtros.desde},fecha_permiso.lte.${filtros.hasta})`
+      `and(tipo.eq.VACACIONES,fecha_inicio.lte.${filtros.hasta},fecha_fin.gte.${filtros.desde}),and(tipo.eq.SUBSIDIO,fecha_inicio.lte.${filtros.hasta},fecha_fin.gte.${filtros.desde}),and(tipo.eq.PERMISO,fecha_permiso.gte.${filtros.desde},fecha_permiso.lte.${filtros.hasta})`
     )
     .order("creado_en", { ascending: false });
 
@@ -111,6 +111,7 @@ export type FilaReporteAusentismo = {
   diasVacaciones: number;
   cantidadPermisos: number;
   diasPermisoEquivalentes: number;
+  diasSubsidio: number;
   totalDiasAusencia: number;
 };
 
@@ -122,6 +123,7 @@ type AcumuladorAusencia = {
   diasVacaciones: number;
   cantidadPermisos: number;
   diasPermisoEquivalentes: number;
+  diasSubsidio: number;
 };
 
 const ESTADOS_AUSENCIA_REAL: EstadoSolicitud[] = ["APROBADA_AREA", "APROBADA", "DISFRUTADA"];
@@ -162,10 +164,10 @@ export async function obtenerReporteAusentismo(
   const { data, error } = await supabase
     .from("solicitudes")
     .select(
-      "colaborador_id, tipo, estado, dias_solicitados, duracion, fecha_permiso, fecha_regreso, colaboradores!solicitudes_colaborador_id_fkey(nombre, area_id, areas(nombre))"
+      "colaborador_id, tipo, estado, dias_solicitados, duracion, fecha_inicio, fecha_fin, fecha_permiso, fecha_regreso, colaboradores!solicitudes_colaborador_id_fkey(nombre, area_id, areas(nombre))"
     )
     .or(
-      `and(tipo.eq.VACACIONES,fecha_inicio.lte.${filtros.hasta},fecha_fin.gte.${filtros.desde}),and(tipo.eq.PERMISO,fecha_permiso.gte.${filtros.desde},fecha_permiso.lte.${filtros.hasta})`
+      `and(tipo.eq.VACACIONES,fecha_inicio.lte.${filtros.hasta},fecha_fin.gte.${filtros.desde}),and(tipo.eq.SUBSIDIO,fecha_inicio.lte.${filtros.hasta},fecha_fin.gte.${filtros.desde}),and(tipo.eq.PERMISO,fecha_permiso.gte.${filtros.desde},fecha_permiso.lte.${filtros.hasta})`
     )
     .in("estado", ESTADOS_AUSENCIA_REAL);
 
@@ -187,10 +189,15 @@ export async function obtenerReporteAusentismo(
         diasVacaciones: 0,
         cantidadPermisos: 0,
         diasPermisoEquivalentes: 0,
+        diasSubsidio: 0,
       };
 
     if (s.tipo === "VACACIONES") {
       actual.diasVacaciones += s.dias_solicitados ?? 0;
+    } else if (s.tipo === "SUBSIDIO") {
+      // Días calendario inclusivos: un subsidio INSS no excluye fines de
+      // semana ni feriados, a diferencia del trigger de vacaciones.
+      actual.diasSubsidio += s.fecha_inicio && s.fecha_fin ? diasCalendario(s.fecha_inicio, s.fecha_fin) + 1 : 0;
     } else {
       actual.cantidadPermisos += 1;
       actual.diasPermisoEquivalentes += diasEquivalentesPermiso(s);
@@ -207,7 +214,9 @@ export async function obtenerReporteAusentismo(
       diasVacaciones: f.diasVacaciones,
       cantidadPermisos: f.cantidadPermisos,
       diasPermisoEquivalentes: f.diasPermisoEquivalentes,
-      totalDiasAusencia: Math.round((f.diasVacaciones + f.diasPermisoEquivalentes) * 100) / 100,
+      diasSubsidio: f.diasSubsidio,
+      totalDiasAusencia:
+        Math.round((f.diasVacaciones + f.diasPermisoEquivalentes + f.diasSubsidio) * 100) / 100,
     }))
     .sort((a, b) => b.totalDiasAusencia - a.totalDiasAusencia);
 }

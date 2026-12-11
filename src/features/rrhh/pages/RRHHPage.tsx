@@ -8,10 +8,14 @@ import {
   aprobarSolicitudFinal,
   rechazarSolicitudFinal,
   registrarAjusteSaldo,
+  crearSolicitudSubsidio,
+  diasSubsidio,
+  estaVigenteSubsidio,
   type PanelGeneral,
   type SolicitudParaRRHH,
   type SolicitudCompleta,
 } from "../api";
+import { cancelarSolicitud } from "../../formulario/api";
 import {
   obtenerTodosLosColaboradores,
   obtenerOpcionesEdicion,
@@ -66,7 +70,7 @@ const ROL_OPCIONES: { valor: RolColaborador; etiqueta: string }[] = [
   { valor: "RRHH", etiqueta: "Encargado de RRHH" },
 ];
 
-type Tab = "resumen" | "aprobacion" | "solicitudes" | "ajuste" | "colaboradores";
+type Tab = "resumen" | "aprobacion" | "solicitudes" | "ajuste" | "subsidios" | "colaboradores";
 type OrdenColaboradores = "nombre" | "saldo";
 type AjusteModo = "colaborador" | "area" | "areas";
 
@@ -133,6 +137,15 @@ export function RRHHPage() {
   const [ajusteCantidad, setAjusteCantidad] = useState("");
   const [ajusteMotivo, setAjusteMotivo] = useState("");
   const [enviandoAjuste, setEnviandoAjuste] = useState(false);
+
+  // --- Pestaña Subsidios ---
+  const [subsidioColaboradorId, setSubsidioColaboradorId] = useState("");
+  const [subsidioFechaInicio, setSubsidioFechaInicio] = useState("");
+  const [subsidioFechaFin, setSubsidioFechaFin] = useState("");
+  const [subsidioConstanciaRecibida, setSubsidioConstanciaRecibida] = useState(false);
+  const [subsidioObservaciones, setSubsidioObservaciones] = useState("");
+  const [enviandoSubsidio, setEnviandoSubsidio] = useState(false);
+  const [cancelandoSubsidioId, setCancelandoSubsidioId] = useState<string | null>(null);
 
   // --- Pestaña Colaboradores ---
   const [errorColaboradores, setErrorColaboradores] = useState("");
@@ -237,6 +250,11 @@ export function RRHHPage() {
     return colaboradores.filter((c) => ajusteAreaIds.includes(c.areaId));
   }, [colaboradores, ajusteModo, ajusteColaboradorId, ajusteAreaId, ajusteAreaIds]);
 
+  const subsidiosRegistrados = useMemo(
+    () => todasSolicitudes.filter((s) => s.tipo === "SUBSIDIO"),
+    [todasSolicitudes]
+  );
+
   async function handleAjuste(event: FormEvent) {
     event.preventDefault();
 
@@ -280,6 +298,49 @@ export function RRHHPage() {
       setErrorAccion(extraerMensaje(err, "No se pudo registrar el ajuste."));
     } finally {
       setEnviandoAjuste(false);
+    }
+  }
+
+  async function handleRegistrarSubsidio(event: FormEvent) {
+    event.preventDefault();
+
+    if (!subsidioColaboradorId || !subsidioFechaInicio || !subsidioFechaFin) {
+      setErrorAccion("Selecciona el colaborador y el período del subsidio.");
+      return;
+    }
+
+    setEnviandoSubsidio(true);
+    try {
+      await crearSolicitudSubsidio({
+        colaboradorId: subsidioColaboradorId,
+        fechaInicio: subsidioFechaInicio,
+        fechaFin: subsidioFechaFin,
+        constanciaRecibida: subsidioConstanciaRecibida,
+        observaciones: subsidioObservaciones,
+      });
+      setSubsidioColaboradorId("");
+      setSubsidioFechaInicio("");
+      setSubsidioFechaFin("");
+      setSubsidioConstanciaRecibida(false);
+      setSubsidioObservaciones("");
+      setErrorAccion("");
+      await cargarTodo();
+    } catch (err) {
+      setErrorAccion(extraerMensaje(err, "No se pudo registrar el subsidio."));
+    } finally {
+      setEnviandoSubsidio(false);
+    }
+  }
+
+  async function handleCancelarSubsidio(id: string) {
+    setCancelandoSubsidioId(id);
+    try {
+      await cancelarSolicitud(id);
+      await cargarTodo();
+    } catch (err) {
+      setErrorAccion(extraerMensaje(err, "No se pudo cancelar el subsidio."));
+    } finally {
+      setCancelandoSubsidioId(null);
     }
   }
 
@@ -489,6 +550,16 @@ export function RRHHPage() {
         <button
           type="button"
           role="tab"
+          data-icon="✚"
+          aria-selected={tab === "subsidios"}
+          className={`rrhh__tab ${tab === "subsidios" ? "rrhh__tab--activa" : ""}`}
+          onClick={() => setTab("subsidios")}
+        >
+          Subsidios
+        </button>
+        <button
+          type="button"
+          role="tab"
           data-icon="☰"
           aria-selected={tab === "colaboradores"}
           className={`rrhh__tab ${tab === "colaboradores" ? "rrhh__tab--activa" : ""}`}
@@ -674,17 +745,21 @@ export function RRHHPage() {
                     <tr key={s.id}>
                       <td>{s.colaboradorNombre}</td>
                       <td>{s.areaNombre}</td>
-                      <td>{s.tipo === "VACACIONES" ? "Vacaciones" : "Permiso"}</td>
+                      <td>{s.tipo === "VACACIONES" ? "Vacaciones" : s.tipo === "SUBSIDIO" ? "Subsidio" : "Permiso"}</td>
                       <td>
                         {s.tipo === "VACACIONES"
                           ? `${new Date(s.fecha_inicio!).toLocaleDateString("es-NI")} - ${new Date(
                               s.fecha_fin!
                             ).toLocaleDateString("es-NI")} (${formatDias(s.dias_solicitados ?? 0)} días)`
-                          : `${new Date(s.fecha_permiso!).toLocaleDateString("es-NI")} · ${
-                              DURACION_LABEL[s.duracion ?? ""] ?? s.duracion
-                            } · ${
-                              s.motivo_permiso === "OTRO" ? s.motivo_otro : MOTIVO_LABEL[s.motivo_permiso ?? ""] ?? s.motivo_permiso
-                            }`}
+                          : s.tipo === "SUBSIDIO"
+                            ? `${new Date(s.fecha_inicio!).toLocaleDateString("es-NI")} - ${new Date(
+                                s.fecha_fin!
+                              ).toLocaleDateString("es-NI")} (${formatDias(diasSubsidio(s.fecha_inicio, s.fecha_fin))} días)`
+                            : `${new Date(s.fecha_permiso!).toLocaleDateString("es-NI")} · ${
+                                DURACION_LABEL[s.duracion ?? ""] ?? s.duracion
+                              } · ${
+                                s.motivo_permiso === "OTRO" ? s.motivo_otro : MOTIVO_LABEL[s.motivo_permiso ?? ""] ?? s.motivo_permiso
+                              }`}
                       </td>
                       <td>
                         <span className={`rrhh__badge rrhh__badge--${s.estado.toLowerCase()}`}>
@@ -823,6 +898,128 @@ export function RRHHPage() {
               {enviandoAjuste ? "Guardando…" : "Registrar ajuste"}
             </button>
           </form>
+        </section>
+      )}
+
+      {tab === "subsidios" && (
+        <section className="rrhh__seccion">
+          <h2 className="rrhh__titulo">Registrar subsidio (reposo médico INSS)</h2>
+
+          <form className="rrhh__ajuste-form" onSubmit={handleRegistrarSubsidio}>
+            <label className="rrhh__campo">
+              Colaborador
+              <select
+                value={subsidioColaboradorId}
+                onChange={(e) => setSubsidioColaboradorId(e.target.value)}
+                required
+              >
+                <option value="">Selecciona un colaborador</option>
+                {colaboradoresOrdenados.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.codigo} — {c.nombre}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="rrhh__campo">
+              Del
+              <input
+                type="date"
+                value={subsidioFechaInicio}
+                onChange={(e) => setSubsidioFechaInicio(e.target.value)}
+                required
+              />
+            </label>
+
+            <label className="rrhh__campo">
+              Al
+              <input
+                type="date"
+                value={subsidioFechaFin}
+                onChange={(e) => setSubsidioFechaFin(e.target.value)}
+                required
+              />
+            </label>
+
+            <label className="rrhh__campo rrhh__campo--checkbox">
+              <input
+                type="checkbox"
+                checked={subsidioConstanciaRecibida}
+                onChange={(e) => setSubsidioConstanciaRecibida(e.target.checked)}
+              />
+              Constancia INSS recibida
+            </label>
+
+            <label className="rrhh__campo rrhh__campo--ancho">
+              Observaciones (motivo, p. ej. "Subsidio", "Riesgo laboral")
+              <textarea
+                value={subsidioObservaciones}
+                onChange={(e) => setSubsidioObservaciones(e.target.value)}
+                rows={2}
+              />
+            </label>
+
+            <button type="submit" className="rrhh__boton-aprobar" disabled={enviandoSubsidio}>
+              {enviandoSubsidio ? "Guardando…" : "Registrar subsidio"}
+            </button>
+          </form>
+
+          <h3 className="rrhh__subtitulo">Subsidios registrados</h3>
+          {subsidiosRegistrados.length === 0 ? (
+            <p className="rrhh__vacio">Todavía no se ha registrado ningún subsidio.</p>
+          ) : (
+            <div className="rrhh__tabla-wrap">
+              <table className="rrhh__tabla">
+                <thead>
+                  <tr>
+                    <th>Colaborador</th>
+                    <th>Área</th>
+                    <th>Período</th>
+                    <th>Días</th>
+                    <th>Constancia</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {subsidiosRegistrados.map((s) => (
+                    <tr key={s.id}>
+                      <td>{s.colaboradorNombre}</td>
+                      <td>{s.areaNombre}</td>
+                      <td>
+                        {new Date(s.fecha_inicio!).toLocaleDateString("es-NI")} -{" "}
+                        {new Date(s.fecha_fin!).toLocaleDateString("es-NI")}
+                      </td>
+                      <td>{diasSubsidio(s.fecha_inicio, s.fecha_fin)}</td>
+                      <td>{s.constancia_recibida ? "Recibida" : "Pendiente"}</td>
+                      <td>
+                        <span className={`rrhh__badge rrhh__badge--${s.estado.toLowerCase()}`}>
+                          {s.estado === "APROBADA"
+                            ? estaVigenteSubsidio(s.fecha_fin)
+                              ? "Vigente"
+                              : "Culminado"
+                            : ESTADO_LABEL[s.estado]}
+                        </span>
+                      </td>
+                      <td>
+                        {s.estado === "APROBADA" && (
+                          <button
+                            type="button"
+                            className="rrhh__boton-rechazar"
+                            disabled={cancelandoSubsidioId === s.id}
+                            onClick={() => handleCancelarSubsidio(s.id)}
+                          >
+                            {cancelandoSubsidioId === s.id ? "Cancelando…" : "Cancelar"}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
       )}
 

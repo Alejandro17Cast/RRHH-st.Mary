@@ -1,7 +1,7 @@
 import { supabase } from "../../lib/supabase";
 import { unoDeRelacion } from "../../utils/supabase-helpers";
 
-export type TipoSolicitud = "VACACIONES" | "PERMISO";
+export type TipoSolicitud = "VACACIONES" | "PERMISO" | "SUBSIDIO";
 
 export type EstadoSolicitud =
   | "PENDIENTE"
@@ -37,6 +37,7 @@ export type Solicitud = {
   motivo_permiso: MotivoPermiso | null;
   motivo_otro: string | null;
   observaciones: string | null;
+  constancia_recibida: boolean;
   estado: EstadoSolicitud;
   creado_en: string;
 };
@@ -80,7 +81,7 @@ export async function obtenerMisSolicitudes(colaboradorId: string) {
   const { data, error } = await supabase
     .from("solicitudes")
     .select(
-      "id, tipo, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, hora_inicio, hora_fin, duracion, fecha_regreso, motivo_permiso, motivo_otro, observaciones, estado, creado_en"
+      "id, tipo, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, hora_inicio, hora_fin, duracion, fecha_regreso, motivo_permiso, motivo_otro, observaciones, constancia_recibida, estado, creado_en"
     )
     .eq("colaborador_id", colaboradorId)
     .order("creado_en", { ascending: false });

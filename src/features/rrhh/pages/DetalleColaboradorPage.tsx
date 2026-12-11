@@ -7,6 +7,7 @@ import {
   obtenerNotasInternas,
   crearNotaInterna,
   eliminarNotaInterna,
+  diasSubsidio,
   type DetalleColaborador,
   type MovimientoHistorial,
   type SolicitudHistorial,
@@ -14,6 +15,8 @@ import {
 } from "../api";
 import { formatDias } from "../../../utils/format";
 import "./DetalleColaboradorPage.css";
+
+const TIPO_LABEL: Record<string, string> = { VACACIONES: "Vacaciones", PERMISO: "Permiso", SUBSIDIO: "Subsidio" };
 
 function extraerMensaje(err: unknown, fallback: string): string {
   if (
@@ -196,12 +199,15 @@ export function DetalleColaboradorPage() {
               <tbody>
                 {solicitudes.map((s) => (
                   <tr key={s.id}>
-                    <td>{s.tipo === "VACACIONES" ? "Vacaciones" : "Permiso"}</td>
+                    <td>{TIPO_LABEL[s.tipo] ?? s.tipo}</td>
                     <td>
-                      {s.tipo === "VACACIONES"
+                      {s.tipo === "VACACIONES" || s.tipo === "SUBSIDIO"
                         ? `${new Date(s.fechaInicio!).toLocaleDateString("es-NI")} - ${new Date(
                             s.fechaFin!
-                          ).toLocaleDateString("es-NI")}`
+                          ).toLocaleDateString("es-NI")}` +
+                          (s.tipo === "SUBSIDIO"
+                            ? ` (${formatDias(diasSubsidio(s.fechaInicio, s.fechaFin))} días)`
+                            : "")
                         : new Date(s.fechaPermiso!).toLocaleDateString("es-NI")}
                     </td>
                     <td>{s.estado}</td>

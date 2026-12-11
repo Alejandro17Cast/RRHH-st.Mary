@@ -436,9 +436,9 @@ export function FormularioSolicitudPage() {
               <tbody>
                 {solicitudes.map((s) => (
                   <tr key={s.id}>
-                    <td>{s.tipo === "VACACIONES" ? "Vacaciones" : "Permiso"}</td>
+                    <td>{s.tipo === "VACACIONES" ? "Vacaciones" : s.tipo === "SUBSIDIO" ? "Subsidio" : "Permiso"}</td>
                     <td>
-                      {s.tipo === "VACACIONES"
+                      {s.tipo === "VACACIONES" || s.tipo === "SUBSIDIO"
                         ? `${new Date(s.fecha_inicio!).toLocaleDateString("es-NI")} - ${new Date(
                             s.fecha_fin!
                           ).toLocaleDateString("es-NI")}`
@@ -447,9 +447,13 @@ export function FormularioSolicitudPage() {
                     <td>
                       {s.tipo === "VACACIONES"
                         ? `${formatDias(s.dias_solicitados ?? 0)} días`
-                        : `${DURACION_LABEL[s.duracion!]} · ${
-                            s.motivo_permiso === "OTRO" ? s.motivo_otro : MOTIVO_LABEL[s.motivo_permiso!]
-                          }`}
+                        : s.tipo === "SUBSIDIO"
+                          ? s.constancia_recibida
+                            ? "Constancia recibida"
+                            : "Constancia pendiente"
+                          : `${DURACION_LABEL[s.duracion!]} · ${
+                              s.motivo_permiso === "OTRO" ? s.motivo_otro : MOTIVO_LABEL[s.motivo_permiso!]
+                            }`}
                     </td>
                     <td>
                       <span className={`formulario__badge formulario__badge--${s.estado.toLowerCase()}`}>
@@ -457,7 +461,8 @@ export function FormularioSolicitudPage() {
                       </span>
                     </td>
                     <td className="formulario__acciones">
-                      {ESTADOS_CANCELABLES.includes(s.estado) && (
+                      {/* Un subsidio lo corrige o cancela RRHH, no el propio colaborador. */}
+                      {s.tipo !== "SUBSIDIO" && ESTADOS_CANCELABLES.includes(s.estado) && (
                         <button
                           type="button"
                           className="formulario__boton-cancelar"

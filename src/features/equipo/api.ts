@@ -70,16 +70,18 @@ export async function obtenerMiEquipo(miId: string): Promise<MiembroEquipo[]> {
 }
 
 function calcularRangoAusencia(
-  tipo: "VACACIONES" | "PERMISO",
+  tipo: "VACACIONES" | "PERMISO" | "SUBSIDIO",
   fechaInicio: string | null,
   fechaFin: string | null,
   fechaPermiso: string | null,
   duracion: string | null,
   fechaRegreso: string | null
 ): { inicio: string; fin: string } {
-  if (tipo === "VACACIONES") {
+  // Un subsidio (reposo INSS) reutiliza fecha_inicio/fecha_fin igual que
+  // vacaciones — no pasa por fecha_permiso.
+  if (tipo === "VACACIONES" || tipo === "SUBSIDIO") {
     if (!fechaInicio || !fechaFin) {
-      throw new Error("Solicitud de vacaciones sin fecha de inicio o fin.");
+      throw new Error("Solicitud de vacaciones o subsidio sin fecha de inicio o fin.");
     }
     return { inicio: fechaInicio, fin: fechaFin };
   }
