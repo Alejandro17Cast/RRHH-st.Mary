@@ -1,5 +1,6 @@
 import { supabase } from "../../lib/supabase";
 import { unoDeRelacion } from "../../utils/supabase-helpers";
+import { notificarDecisionSolicitud } from "../../lib/notificaciones";
 
 export type MiembroEquipo = {
   id: string;
@@ -163,6 +164,7 @@ export async function aprobarSolicitudArea(solicitudId: string) {
     .update({ estado: "APROBADA_AREA" })
     .eq("id", solicitudId);
   if (error) throw error;
+  void notificarDecisionSolicitud(solicitudId, { aprobada: true, quienDecide: "AREA" });
 }
 
 export async function rechazarSolicitudArea(solicitudId: string, motivo: string) {
@@ -180,6 +182,7 @@ export async function rechazarSolicitudArea(solicitudId: string, motivo: string)
     .update({ estado: "RECHAZADA", motivo_rechazo: motivoLimpio })
     .eq("id", solicitudId);
   if (error) throw error;
+  void notificarDecisionSolicitud(solicitudId, { aprobada: false, quienDecide: "AREA", motivoRechazo: motivoLimpio });
 }
 
 export type AusenciaEquipo = {

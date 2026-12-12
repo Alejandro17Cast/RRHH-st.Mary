@@ -2,6 +2,7 @@ import type { Solicitud } from "../formulario/api";
 import { supabase } from "../../lib/supabase";
 import { unoDeRelacion } from "../../utils/supabase-helpers";
 import type { RolColaborador } from "../colaboradores/api";
+import { notificarDecisionSolicitud } from "../../lib/notificaciones";
 export type PanelGeneral = {
   totalDiasAcumulados: number;
   personasFueraHoy: number;
@@ -127,6 +128,7 @@ export async function obtenerSolicitudesParaRRHH(): Promise<SolicitudParaRRHH[]>
 export async function aprobarSolicitudFinal(id: string) {
   const { error } = await supabase.from("solicitudes").update({ estado: "APROBADA" }).eq("id", id);
   if (error) throw error;
+  void notificarDecisionSolicitud(id, { aprobada: true, quienDecide: "RRHH" });
 }
 
 export async function rechazarSolicitudFinal(id: string, motivo: string) {
@@ -135,6 +137,7 @@ export async function rechazarSolicitudFinal(id: string, motivo: string) {
     .update({ estado: "RECHAZADA", motivo_rechazo: motivo })
     .eq("id", id);
   if (error) throw error;
+  void notificarDecisionSolicitud(id, { aprobada: false, quienDecide: "RRHH", motivoRechazo: motivo });
 }
 
 export async function registrarAjusteSaldo(colaboradorId: string, cantidad: number, motivo: string) {

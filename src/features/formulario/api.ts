@@ -1,5 +1,6 @@
 import { supabase } from "../../lib/supabase";
 import { unoDeRelacion } from "../../utils/supabase-helpers";
+import { notificarNuevaSolicitud } from "../../lib/notificaciones";
 
 export type TipoSolicitud = "VACACIONES" | "PERMISO" | "SUBSIDIO";
 
@@ -126,16 +127,21 @@ export async function crearSolicitudVacaciones(input: {
     }
   }
 
-  const { error } = await supabase.from("solicitudes").insert({
-    colaborador_id: colaboradorId,
-    tipo: "VACACIONES",
-    fecha_inicio: fechaInicio,
-    fecha_fin: fechaFin,
-    fecha_regreso: fechaRegreso || null,
-    observaciones: observaciones || null,
-  });
+  const { data, error } = await supabase
+    .from("solicitudes")
+    .insert({
+      colaborador_id: colaboradorId,
+      tipo: "VACACIONES",
+      fecha_inicio: fechaInicio,
+      fecha_fin: fechaFin,
+      fecha_regreso: fechaRegreso || null,
+      observaciones: observaciones || null,
+    })
+    .select("id")
+    .single();
 
   if (error) throw error;
+  if (data) void notificarNuevaSolicitud(data.id);
 }
 
 export async function crearSolicitudPermiso(input: {
@@ -180,20 +186,25 @@ export async function crearSolicitudPermiso(input: {
     throw new Error("Especifica el motivo en 'Otro'.");
   }
 
-  const { error } = await supabase.from("solicitudes").insert({
-    colaborador_id: colaboradorId,
-    tipo: "PERMISO",
-    fecha_permiso: fechaPermiso,
-    hora_inicio: horaInicio || null,
-    hora_fin: horaFin || null,
-    duracion,
-    fecha_regreso: fechaRegreso || null,
-    motivo_permiso: motivoPermiso,
-    motivo_otro: motivoPermiso === "OTRO" ? motivoOtro || null : null,
-    observaciones: observaciones || null,
-  });
+  const { data, error } = await supabase
+    .from("solicitudes")
+    .insert({
+      colaborador_id: colaboradorId,
+      tipo: "PERMISO",
+      fecha_permiso: fechaPermiso,
+      hora_inicio: horaInicio || null,
+      hora_fin: horaFin || null,
+      duracion,
+      fecha_regreso: fechaRegreso || null,
+      motivo_permiso: motivoPermiso,
+      motivo_otro: motivoPermiso === "OTRO" ? motivoOtro || null : null,
+      observaciones: observaciones || null,
+    })
+    .select("id")
+    .single();
 
   if (error) throw error;
+  if (data) void notificarNuevaSolicitud(data.id);
 }
 
 export async function cancelarSolicitud(id: string) {
