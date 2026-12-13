@@ -483,3 +483,80 @@ export async function vincularIdDispositivo(colaboradorId: string, idDispositivo
     .eq("colaborador_id", colaboradorId);
   if (error) throw error;
 }
+
+export type PersonaAsistencia = {
+  colaboradorId: string;
+  nombre: string;
+  codigo: string;
+  grupoReporte: GrupoReporte | null;
+  horaEntradaAutorizada: string | null;
+  excluidoDeReporte: boolean;
+  soloSalidaValida: boolean;
+  marcajeInvertido: boolean;
+  activo: boolean;
+};
+
+/** Todos los colaboradores activos, con su configuración de asistencia si ya la tienen (null en lo demás si no). */
+export async function obtenerPersonasAsistencia(): Promise<PersonaAsistencia[]> {
+  const [colaboradoresRes, configRes] = await Promise.all([
+    supabase.from("colaboradores").select("id, nombre, codigo").eq("activo", true).order("nombre"),
+    supabase
+      .from("configuracion_asistencia")
+      .select(
+        "colaborador_id, grupo_reporte, hora_entrada_autorizada, excluido_de_reporte, solo_salida_valida, marcaje_invertido, activo"
+      ),
+  ]);
+
+  if (colaboradoresRes.error) throw colaboradoresRes.error;
+  if (configRes.error) throw configRes.error;
+
+  const configPorId = new Map((configRes.data ?? []).map((c) => [c.colaborador_id, c]));
+
+  return (colaboradoresRes.data ?? []).map((c) => {
+    const config = configPorId.get(c.id);
+    return {
+      colaboradorId: c.id,
+      nombre: c.nombre,
+      codigo: c.codigo,
+      grupoReporte: (config?.grupo_reporte as GrupoReporte | undefined) ?? null,
+      horaEntradaAutorizada: config?.hora_entrada_autorizada ?? null,
+      excluidoDeReporte: config?.excluido_de_reporte ?? false,
+      soloSalidaValida: config?.solo_salida_valida ?? false,
+      marcajeInvertido: config?.marcaje_invertido ?? false,
+      activo: config?.activo ?? true,
+    };
+  });
+}
+
+/**
+ * Crea o actualiza la configuración de asistencia de un colaborador (grupo de
+ * reporte y excepciones). Un colaborador sin fila todavía queda dado de alta
+ * la primera vez que se guarda aquí -- por eso el grupo es obligatorio: sin
+ * él, el motor de reglas (reglas.ts) no sabe contra qué límite de hora
+ * evaluarlo.
+ */
+export async function actualizarPersonaAsistencia(
+  colaboradorId: string,
+  cambios: {
+    grupoReporte: GrupoReporte;
+    horaEntradaAutorizada: string | null;
+    excluidoDeReporte: boolean;
+    soloSalidaValida: boolean;
+    marcajeInvertido: boolean;
+    activo: boolean;
+  }
+) {
+  const { error } = await supabase.from("configuracion_asistencia").upsert(
+    {
+      colaborador_id: colaboradorId,
+      grupo_reporte: cambios.grupoReporte,
+      hora_entrada_autorizada: cambios.horaEntradaAutorizada,
+      excluido_de_reporte: cambios.excluidoDeReporte,
+      solo_salida_valida: cambios.soloSalidaValida,
+      marcaje_invertido: cambios.marcajeInvertido,
+      activo: cambios.activo,
+    },
+    { onConflict: "colaborador_id" }
+  );
+  if (error) throw error;
+}

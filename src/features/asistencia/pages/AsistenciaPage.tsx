@@ -8,10 +8,14 @@ import {
   obtenerRosterParaVinculos,
   obtenerMapaIdDispositivo,
   vincularIdDispositivo,
+  obtenerPersonasAsistencia,
+  actualizarPersonaAsistencia,
   type ReporteDelDia,
   type ReportePeriodo,
   type ColaboradorParaVinculo,
   type Codigo,
+  type PersonaAsistencia,
+  type GrupoReporte,
 } from "../api";
 import {
   parsearInformeCsv,
@@ -24,10 +28,10 @@ import {
 import { construirReporteTexto } from "../reporteTexto";
 import { exportarReporteAsistenciaAExcel } from "../export";
 import { hoyISO, semanaDe, mesDe, rangoSemana, rangoMes, rangoTrimestre, rangoSemestre, rangoAnio } from "../periodos";
-import { GRUPO_LABEL } from "../reglas";
+import { GRUPO_LABEL, ORDEN_GRUPOS } from "../reglas";
 import "./AsistenciaPage.css";
 
-type Tab = "dia" | "semana" | "mes" | "trimestre" | "semestre" | "anio";
+type Tab = "dia" | "semana" | "mes" | "trimestre" | "semestre" | "anio" | "personas";
 
 const CODIGO_LABEL: Record<Codigo, string> = {
   PUNTUAL: "Puntual",
@@ -263,11 +267,85 @@ export function AsistenciaPage() {
   }
 
   useEffect(() => {
-    if (tab !== "dia") void generarReportePeriodo();
+    if (tab !== "dia" && tab !== "personas") void generarReportePeriodo();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 
   const anios = Array.from({ length: 6 }, (_, i) => ANIO_ACTUAL - i);
+
+  // --- Pestaña Personas: grupo de reporte y excepciones por colaborador ---
+  const [personas, setPersonas] = useState<PersonaAsistencia[]>([]);
+  const [loadingPersonas, setLoadingPersonas] = useState(true);
+  const [errorPersonas, setErrorPersonas] = useState("");
+  const [exitoPersonas, setExitoPersonas] = useState("");
+  const [filtroPersonas, setFiltroPersonas] = useState("");
+  const [edicionPersonas, setEdicionPersonas] = useState<Record<string, PersonaAsistencia>>({});
+  const [guardandoPersonaId, setGuardandoPersonaId] = useState<string | null>(null);
+
+  async function cargarPersonas() {
+    setLoadingPersonas(true);
+    setErrorPersonas("");
+    try {
+      const data = await obtenerPersonasAsistencia();
+      setPersonas(data);
+      const draft: Record<string, PersonaAsistencia> = {};
+      for (const p of data) draft[p.colaboradorId] = p;
+      setEdicionPersonas(draft);
+    } catch (err) {
+      setErrorPersonas(extraerMensaje(err, "No se pudo cargar la lista de personas."));
+    } finally {
+      setLoadingPersonas(false);
+    }
+  }
+
+  useEffect(() => {
+    void cargarPersonas();
+  }, []);
+
+  function actualizarCampoPersona<K extends keyof PersonaAsistencia>(
+    colaboradorId: string,
+    campo: K,
+    valor: PersonaAsistencia[K]
+  ) {
+    setEdicionPersonas((actual) => ({
+      ...actual,
+      [colaboradorId]: { ...actual[colaboradorId], [campo]: valor },
+    }));
+  }
+
+  async function guardarPersona(colaboradorId: string) {
+    const draft = edicionPersonas[colaboradorId];
+    if (!draft?.grupoReporte) {
+      setErrorPersonas("Elige un grupo de reporte antes de guardar.");
+      return;
+    }
+
+    setGuardandoPersonaId(colaboradorId);
+    setErrorPersonas("");
+    try {
+      await actualizarPersonaAsistencia(colaboradorId, {
+        grupoReporte: draft.grupoReporte,
+        horaEntradaAutorizada: draft.horaEntradaAutorizada,
+        excluidoDeReporte: draft.excluidoDeReporte,
+        soloSalidaValida: draft.soloSalidaValida,
+        marcajeInvertido: draft.marcajeInvertido,
+        activo: draft.activo,
+      });
+      setExitoPersonas("Guardado.");
+      setTimeout(() => setExitoPersonas(""), 2500);
+      await cargarPersonas();
+    } catch (err) {
+      setErrorPersonas(extraerMensaje(err, "No se pudo guardar la configuración de esta persona."));
+    } finally {
+      setGuardandoPersonaId(null);
+    }
+  }
+
+  const personasFiltradas = useMemo(() => {
+    const q = filtroPersonas.trim().toLowerCase();
+    if (!q) return personas;
+    return personas.filter((p) => p.nombre.toLowerCase().includes(q) || p.codigo.toLowerCase().includes(q));
+  }, [personas, filtroPersonas]);
 
   return (
     <main className="asistencia">
@@ -285,6 +363,7 @@ export function AsistenciaPage() {
             ["trimestre", "Trimestre"],
             ["semestre", "Semestre"],
             ["anio", "Año"],
+            ["personas", "Personas"],
           ] as [Tab, string][]
         ).map(([valor, etiqueta]) => (
           <button
@@ -573,7 +652,7 @@ export function AsistenciaPage() {
         </>
       )}
 
-      {tab !== "dia" && (
+      {tab !== "dia" && tab !== "personas" && (
         <section className="asistencia__seccion">
           <h2 className="asistencia__titulo-seccion">
             Reporte por {tab === "semana" ? "semana" : tab === "mes" ? "mes" : tab}
@@ -766,6 +845,145 @@ export function AsistenciaPage() {
                 </>
               )}
             </>
+          )}
+        </section>
+      )}
+
+      {tab === "personas" && (
+        <section className="asistencia__seccion">
+          <h2 className="asistencia__titulo-seccion">Personas</h2>
+          <p className="asistencia__ayuda">
+            Grupo de reporte y excepciones de cada colaborador. La hora de entrada especial reemplaza el límite
+            general del grupo para esa persona en el cálculo de tardanzas; dejarla vacía vuelve a usar el límite
+            general.
+          </p>
+
+          <div className="asistencia__filtros">
+            <label className="asistencia__campo">
+              Buscar
+              <input
+                type="text"
+                placeholder="Nombre o código…"
+                value={filtroPersonas}
+                onChange={(e) => setFiltroPersonas(e.target.value)}
+              />
+            </label>
+          </div>
+
+          {errorPersonas && (
+            <p role="alert" className="asistencia__error">
+              {errorPersonas}
+            </p>
+          )}
+          {exitoPersonas && <p className="asistencia__exito">{exitoPersonas}</p>}
+
+          {loadingPersonas ? (
+            <p role="status">Cargando…</p>
+          ) : (
+            <div className="asistencia__tabla-wrap">
+              <table className="asistencia__tabla">
+                <thead>
+                  <tr>
+                    <th>Colaborador</th>
+                    <th>Grupo de reporte</th>
+                    <th>Hora de entrada especial</th>
+                    <th>Excluido</th>
+                    <th>Solo salida</th>
+                    <th>Marcaje invertido</th>
+                    <th>Activo</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {personasFiltradas.map((p) => {
+                    const draft = edicionPersonas[p.colaboradorId] ?? p;
+                    return (
+                      <tr key={p.colaboradorId}>
+                        <td>
+                          {p.nombre} <span className="asistencia__codigo-pill">{p.codigo}</span>
+                        </td>
+                        <td>
+                          <select
+                            value={draft.grupoReporte ?? ""}
+                            onChange={(e) =>
+                              actualizarCampoPersona(
+                                p.colaboradorId,
+                                "grupoReporte",
+                                (e.target.value || null) as GrupoReporte | null
+                              )
+                            }
+                          >
+                            <option value="">— Sin asignar —</option>
+                            {ORDEN_GRUPOS.map((g) => (
+                              <option key={g} value={g}>
+                                {GRUPO_LABEL[g]}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td>
+                          <input
+                            type="time"
+                            value={draft.horaEntradaAutorizada?.slice(0, 5) ?? ""}
+                            onChange={(e) =>
+                              actualizarCampoPersona(
+                                p.colaboradorId,
+                                "horaEntradaAutorizada",
+                                e.target.value || null
+                              )
+                            }
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="checkbox"
+                            checked={draft.excluidoDeReporte}
+                            onChange={(e) =>
+                              actualizarCampoPersona(p.colaboradorId, "excluidoDeReporte", e.target.checked)
+                            }
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="checkbox"
+                            checked={draft.soloSalidaValida}
+                            onChange={(e) =>
+                              actualizarCampoPersona(p.colaboradorId, "soloSalidaValida", e.target.checked)
+                            }
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="checkbox"
+                            checked={draft.marcajeInvertido}
+                            onChange={(e) =>
+                              actualizarCampoPersona(p.colaboradorId, "marcajeInvertido", e.target.checked)
+                            }
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="checkbox"
+                            checked={draft.activo}
+                            onChange={(e) => actualizarCampoPersona(p.colaboradorId, "activo", e.target.checked)}
+                          />
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="asistencia__boton-enlace"
+                            disabled={guardandoPersonaId === p.colaboradorId}
+                            onClick={() => guardarPersona(p.colaboradorId)}
+                          >
+                            {guardandoPersonaId === p.colaboradorId ? "Guardando…" : "Guardar"}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       )}
