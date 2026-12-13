@@ -9,15 +9,30 @@ import {
   obtenerFeriados,
   crearFeriado,
   eliminarFeriado,
+  obtenerHorariosArea,
+  cambiarHorarioArea,
+  obtenerCierresArea,
+  crearCierreArea,
+  eliminarCierreArea,
   obtenerConfiguracionGeneral,
   actualizarConfiguracionGeneral,
   type TipoPersonal,
   type Area,
   type Feriado,
+  type HorarioArea,
+  type CierreArea,
 } from "../api";
 import "./ConfiguracionPage.css";
 
-type Tab = "tipos" | "areas" | "feriados" | "general";
+type Tab = "tipos" | "areas" | "feriados" | "horarios" | "general";
+
+type EdicionHorario = { horaEntrada: string; horaSalida: string; vigenciaDesde: string };
+
+/** Formatea una fecha "YYYY-MM-DD" sin pasar por Date/UTC, para no correr un día por la zona horaria del navegador. */
+function formatFecha(fecha: string): string {
+  const [anio, mes, dia] = fecha.split("-");
+  return `${dia}/${mes}/${anio}`;
+}
 
 function extraerMensaje(err: unknown, fallback: string): string {
   if (
@@ -48,6 +63,8 @@ export function ConfiguracionPage() {
   const [tipos, setTipos] = useState<TipoPersonal[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
   const [feriados, setFeriados] = useState<Feriado[]>([]);
+  const [horarios, setHorarios] = useState<HorarioArea[]>([]);
+  const [cierres, setCierres] = useState<CierreArea[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [mensajeExito, setMensajeExito] = useState("");
@@ -71,19 +88,43 @@ export function ConfiguracionPage() {
   const [diasEscalamiento, setDiasEscalamiento] = useState("");
   const [guardandoGeneral, setGuardandoGeneral] = useState(false);
 
+  const [edicionHorario, setEdicionHorario] = useState<Record<string, EdicionHorario>>({});
+  const [guardandoHorarioAreaId, setGuardandoHorarioAreaId] = useState<string | null>(null);
+
+  const [nuevoCierreAreaId, setNuevoCierreAreaId] = useState("");
+  const [nuevoCierreInicio, setNuevoCierreInicio] = useState("");
+  const [nuevoCierreFin, setNuevoCierreFin] = useState("");
+  const [nuevoCierreMotivo, setNuevoCierreMotivo] = useState("");
+  const [creandoCierre, setCreandoCierre] = useState(false);
+  const [eliminandoCierreId, setEliminandoCierreId] = useState<string | null>(null);
+
   async function cargarTodo() {
     try {
-      const [misTipos, misAreas, misFeriados, miConfigGeneral] = await Promise.all([
+      const [misTipos, misAreas, misFeriados, misHorarios, misCierres, miConfigGeneral] = await Promise.all([
         obtenerTiposPersonal(),
         obtenerAreas(),
         obtenerFeriados(),
+        obtenerHorariosArea(),
+        obtenerCierresArea(),
         obtenerConfiguracionGeneral(),
       ]);
       setTipos(misTipos);
       setAreas(misAreas);
       setFeriados(misFeriados);
+      setHorarios(misHorarios);
+      setCierres(misCierres);
       setLimiteAcumulacion(miConfigGeneral.limiteAcumulacionDias?.toString() ?? "");
       setDiasEscalamiento(miConfigGeneral.diasEscalamiento?.toString() ?? "");
+
+      const draftInicial: Record<string, EdicionHorario> = {};
+      for (const h of misHorarios) {
+        draftInicial[h.areaId] = {
+          horaEntrada: h.horaEntrada?.slice(0, 5) ?? "",
+          horaSalida: h.horaSalida?.slice(0, 5) ?? "",
+          vigenciaDesde: "",
+        };
+      }
+      setEdicionHorario(draftInicial);
     } catch (err) {
       setError(mensajeAmigable(err, "No se pudo cargar la configuración."));
     } finally {
@@ -249,6 +290,80 @@ export function ConfiguracionPage() {
     }
   }
 
+  function actualizarCampoEdicionHorario(areaId: string, campo: keyof EdicionHorario, valor: string) {
+    setEdicionHorario((actual) => ({
+      ...actual,
+      [areaId]: { ...actual[areaId], [campo]: valor },
+    }));
+  }
+
+  async function handleGuardarHorarioArea(areaId: string) {
+    const draft = edicionHorario[areaId];
+    if (!draft?.horaEntrada || !draft?.horaSalida || !draft?.vigenciaDesde) {
+      setError("Completa la hora de entrada, la hora de salida y la fecha desde la que aplica.");
+      return;
+    }
+
+    setGuardandoHorarioAreaId(areaId);
+    try {
+      await cambiarHorarioArea(areaId, {
+        horaEntrada: draft.horaEntrada,
+        horaSalida: draft.horaSalida,
+        vigenciaDesde: draft.vigenciaDesde,
+      });
+      mostrarExito("Horario del área actualizado.");
+      await cargarTodo();
+    } catch (err) {
+      setError(mensajeAmigable(err, "No se pudo guardar el horario del área."));
+    } finally {
+      setGuardandoHorarioAreaId(null);
+    }
+  }
+
+  async function handleCrearCierre() {
+    if (!nuevoCierreAreaId || !nuevoCierreInicio || !nuevoCierreFin) {
+      setError("Selecciona el área y completa las fechas de inicio y fin del cierre.");
+      return;
+    }
+    if (nuevoCierreFin < nuevoCierreInicio) {
+      setError("La fecha de fin no puede ser anterior a la fecha de inicio.");
+      return;
+    }
+
+    setCreandoCierre(true);
+    try {
+      await crearCierreArea({
+        areaId: nuevoCierreAreaId,
+        fechaInicio: nuevoCierreInicio,
+        fechaFin: nuevoCierreFin,
+        motivo: nuevoCierreMotivo.trim(),
+      });
+      setNuevoCierreAreaId("");
+      setNuevoCierreInicio("");
+      setNuevoCierreFin("");
+      setNuevoCierreMotivo("");
+      mostrarExito("Cierre de área agregado.");
+      await cargarTodo();
+    } catch (err) {
+      setError(mensajeAmigable(err, "No se pudo crear el cierre de área."));
+    } finally {
+      setCreandoCierre(false);
+    }
+  }
+
+  async function handleEliminarCierre(id: string) {
+    setEliminandoCierreId(id);
+    try {
+      await eliminarCierreArea(id);
+      mostrarExito("Cierre de área eliminado.");
+      await cargarTodo();
+    } catch (err) {
+      setError(mensajeAmigable(err, "No se pudo eliminar el cierre de área."));
+    } finally {
+      setEliminandoCierreId(null);
+    }
+  }
+
   async function handleGuardarGeneral() {
     const limite = limiteAcumulacion.trim() === "" ? null : Number(limiteAcumulacion.replace(",", "."));
     const escalamiento = diasEscalamiento.trim() === "" ? null : Number(diasEscalamiento);
@@ -320,6 +435,16 @@ export function ConfiguracionPage() {
           onClick={() => setTab("feriados")}
         >
           Feriados
+        </button>
+        <button
+          type="button"
+          role="tab"
+          data-icon="◷"
+          aria-selected={tab === "horarios"}
+          className={`configuracion__tab ${tab === "horarios" ? "configuracion__tab--activa" : ""}`}
+          onClick={() => setTab("horarios")}
+        >
+          Horarios y cierres
         </button>
         <button
           type="button"
@@ -560,6 +685,159 @@ export function ConfiguracionPage() {
               disabled={creandoFeriado}
             >
               {creandoFeriado ? "Agregando…" : "Agregar feriado"}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {tab === "horarios" && (
+        <section className="configuracion__seccion">
+          <h2>Horario por área</h2>
+          <p className="configuracion__ayuda">
+            Al guardar un horario nuevo, el anterior queda cerrado desde el día previo a la fecha que elijas —
+            la asistencia de fechas pasadas se sigue evaluando con el horario que estaba vigente ese día.
+          </p>
+
+          <div className="configuracion__tabla-wrap">
+            <table className="configuracion__tabla">
+              <thead>
+                <tr>
+                  <th>Área</th>
+                  <th>Horario vigente</th>
+                  <th>Nueva entrada</th>
+                  <th>Nueva salida</th>
+                  <th>Vigente desde</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {horarios.map((h) => {
+                  const draft = edicionHorario[h.areaId] ?? { horaEntrada: "", horaSalida: "", vigenciaDesde: "" };
+                  return (
+                    <tr key={h.areaId}>
+                      <td>{h.areaNombre}</td>
+                      <td>
+                        {h.horaEntrada && h.horaSalida
+                          ? `${h.horaEntrada.slice(0, 5)} - ${h.horaSalida.slice(0, 5)} (desde ${formatFecha(
+                              h.vigenciaDesde!
+                            )})`
+                          : "Sin horario definido"}
+                      </td>
+                      <td>
+                        <input
+                          type="time"
+                          value={draft.horaEntrada}
+                          onChange={(e) => actualizarCampoEdicionHorario(h.areaId, "horaEntrada", e.target.value)}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="time"
+                          value={draft.horaSalida}
+                          onChange={(e) => actualizarCampoEdicionHorario(h.areaId, "horaSalida", e.target.value)}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="date"
+                          value={draft.vigenciaDesde}
+                          onChange={(e) => actualizarCampoEdicionHorario(h.areaId, "vigenciaDesde", e.target.value)}
+                        />
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="configuracion__boton-guardar"
+                          disabled={guardandoHorarioAreaId === h.areaId}
+                          onClick={() => handleGuardarHorarioArea(h.areaId)}
+                        >
+                          {guardandoHorarioAreaId === h.areaId ? "Guardando…" : "Guardar"}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <h2>Cierres de área</h2>
+          <p className="configuracion__ayuda">
+            Marca un área completa como no laborable en un rango de fechas (por ejemplo, vacaciones de todo el
+            personal de Primaria). Es independiente de las solicitudes de vacaciones individuales.
+          </p>
+
+          {cierres.length === 0 ? (
+            <p className="configuracion__vacio">No hay cierres de área registrados todavía.</p>
+          ) : (
+            <div className="configuracion__tabla-wrap">
+              <table className="configuracion__tabla">
+                <thead>
+                  <tr>
+                    <th>Área</th>
+                    <th>Desde</th>
+                    <th>Hasta</th>
+                    <th>Motivo</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {cierres.map((c) => (
+                    <tr key={c.id}>
+                      <td>{c.areaNombre}</td>
+                      <td>{formatFecha(c.fechaInicio)}</td>
+                      <td>{formatFecha(c.fechaFin)}</td>
+                      <td>{c.motivo ?? "—"}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="configuracion__boton-eliminar"
+                          disabled={eliminandoCierreId === c.id}
+                          onClick={() => handleEliminarCierre(c.id)}
+                        >
+                          {eliminandoCierreId === c.id ? "Eliminando…" : "Eliminar"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <div className="configuracion__nuevo">
+            <label>
+              Área
+              <select value={nuevoCierreAreaId} onChange={(e) => setNuevoCierreAreaId(e.target.value)}>
+                <option value="">Selecciona un área</option>
+                {areas
+                  .filter((a) => a.activo)
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.nombre}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label>
+              Desde
+              <input type="date" value={nuevoCierreInicio} onChange={(e) => setNuevoCierreInicio(e.target.value)} />
+            </label>
+            <label>
+              Hasta
+              <input type="date" value={nuevoCierreFin} onChange={(e) => setNuevoCierreFin(e.target.value)} />
+            </label>
+            <label>
+              Motivo (opcional)
+              <input type="text" value={nuevoCierreMotivo} onChange={(e) => setNuevoCierreMotivo(e.target.value)} />
+            </label>
+            <button
+              type="button"
+              className="configuracion__boton-agregar"
+              onClick={handleCrearCierre}
+              disabled={creandoCierre}
+            >
+              {creandoCierre ? "Agregando…" : "Agregar cierre"}
             </button>
           </div>
         </section>

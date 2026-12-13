@@ -1,4 +1,5 @@
 import { supabase } from "../../lib/supabase";
+import { unoDeRelacion } from "../../utils/supabase-helpers";
 
 export type TipoPersonal = {
   id: string;
@@ -122,5 +123,147 @@ export async function actualizarConfiguracionGeneral(cambios: {
       dias_escalamiento: cambios.diasEscalamiento,
     })
     .eq("id", true);
+  if (error) throw error;
+}
+
+function diaAnterior(fecha: string): string {
+  const d = new Date(`${fecha}T00:00:00`);
+  d.setDate(d.getDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+export type HorarioArea = {
+  areaId: string;
+  areaNombre: string;
+  horaEntrada: string | null;
+  horaSalida: string | null;
+  vigenciaDesde: string | null;
+};
+
+export async function obtenerHorariosArea(): Promise<HorarioArea[]> {
+  const [areasRes, horariosRes] = await Promise.all([
+    supabase.from("areas").select("id, nombre").eq("activo", true).order("nombre"),
+    supabase
+      .from("horarios_area")
+      .select("area_id, hora_entrada, hora_salida, vigencia_desde")
+      .is("vigencia_hasta", null),
+  ]);
+
+  if (areasRes.error) throw areasRes.error;
+  if (horariosRes.error) throw horariosRes.error;
+
+  const horarioPorArea = new Map((horariosRes.data ?? []).map((h) => [h.area_id, h]));
+
+  return (areasRes.data ?? []).map((a) => {
+    const horario = horarioPorArea.get(a.id);
+    return {
+      areaId: a.id,
+      areaNombre: a.nombre,
+      horaEntrada: horario?.hora_entrada ?? null,
+      horaSalida: horario?.hora_salida ?? null,
+      vigenciaDesde: horario?.vigencia_desde ?? null,
+    };
+  });
+}
+
+export async function cambiarHorarioArea(
+  areaId: string,
+  cambios: { horaEntrada: string; horaSalida: string; vigenciaDesde: string }
+) {
+  const { data: vigente, error: errorVigente } = await supabase
+    .from("horarios_area")
+    .select("id, vigencia_desde")
+    .eq("area_id", areaId)
+    .is("vigencia_hasta", null)
+    .maybeSingle();
+  if (errorVigente) throw errorVigente;
+
+  if (vigente) {
+    if (vigente.vigencia_desde >= cambios.vigenciaDesde) {
+      throw new Error("La nueva vigencia debe ser posterior a la del horario actual.");
+    }
+    const { error: errorCierre } = await supabase
+      .from("horarios_area")
+      .update({ vigencia_hasta: diaAnterior(cambios.vigenciaDesde) })
+      .eq("id", vigente.id);
+    if (errorCierre) throw errorCierre;
+  }
+
+  const { error: errorNuevo } = await supabase.from("horarios_area").insert({
+    area_id: areaId,
+    hora_entrada: cambios.horaEntrada,
+    hora_salida: cambios.horaSalida,
+    vigencia_desde: cambios.vigenciaDesde,
+  });
+  if (errorNuevo) throw errorNuevo;
+}
+
+export type HistorialHorarioArea = {
+  id: string;
+  horaEntrada: string;
+  horaSalida: string;
+  vigenciaDesde: string;
+  vigenciaHasta: string | null;
+};
+
+export async function obtenerHistorialHorarioArea(areaId: string): Promise<HistorialHorarioArea[]> {
+  const { data, error } = await supabase
+    .from("horarios_area")
+    .select("id, hora_entrada, hora_salida, vigencia_desde, vigencia_hasta")
+    .eq("area_id", areaId)
+    .order("vigencia_desde", { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((h) => ({
+    id: h.id,
+    horaEntrada: h.hora_entrada,
+    horaSalida: h.hora_salida,
+    vigenciaDesde: h.vigencia_desde,
+    vigenciaHasta: h.vigencia_hasta,
+  }));
+}
+
+export type CierreArea = {
+  id: string;
+  areaId: string;
+  areaNombre: string;
+  fechaInicio: string;
+  fechaFin: string;
+  motivo: string | null;
+};
+
+export async function obtenerCierresArea(): Promise<CierreArea[]> {
+  const { data, error } = await supabase
+    .from("cierres_area")
+    .select("id, area_id, fecha_inicio, fecha_fin, motivo, areas(nombre)")
+    .order("fecha_inicio", { ascending: false });
+  if (error) throw error;
+
+  return (data ?? []).map((c) => ({
+    id: c.id,
+    areaId: c.area_id,
+    areaNombre: unoDeRelacion(c.areas as { nombre: string } | { nombre: string }[] | null)?.nombre ?? "—",
+    fechaInicio: c.fecha_inicio,
+    fechaFin: c.fecha_fin,
+    motivo: c.motivo,
+  }));
+}
+
+export async function crearCierreArea(input: {
+  areaId: string;
+  fechaInicio: string;
+  fechaFin: string;
+  motivo: string;
+}) {
+  const { error } = await supabase.from("cierres_area").insert({
+    area_id: input.areaId,
+    fecha_inicio: input.fechaInicio,
+    fecha_fin: input.fechaFin,
+    motivo: input.motivo || null,
+  });
+  if (error) throw error;
+}
+
+export async function eliminarCierreArea(id: string) {
+  const { error } = await supabase.from("cierres_area").delete().eq("id", id);
   if (error) throw error;
 }
