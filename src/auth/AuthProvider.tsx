@@ -1,3 +1,4 @@
+// src/auth/AuthProvider.tsx
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
@@ -8,6 +9,7 @@ type Colaborador = {
   nombre: string;
   rol: Rol;
   activo: boolean;
+  fotoUrl: string | null;
 };
 
 type AuthState = {
@@ -16,6 +18,7 @@ type AuthState = {
   loading: boolean;
   error: string | null;
   signOut: () => Promise<void>;
+  refrescarColaborador: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
@@ -35,6 +38,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => listener.subscription.unsubscribe();
   }, []);
 
+  async function cargarColaborador(userId: string) {
+    try {
+      const { data, error } = await supabase
+        .from("colaboradores")
+        .select("nombre, rol, activo, foto_url")
+        .eq("id", userId)
+        .single();
+
+      if (error || !data) {
+        setColaborador(null);
+        setError("No se encontró tu perfil de colaborador.");
+      } else {
+        setColaborador({ nombre: data.nombre, rol: data.rol, activo: data.activo, fotoUrl: data.foto_url });
+        setError(null);
+      }
+    } catch {
+      setColaborador(null);
+      setError("No se pudo conectar para cargar tu perfil. Revisa tu conexión a internet.");
+    }
+  }
+
   useEffect(() => {
     const userId = session?.user.id;
     if (!userId) {
@@ -44,38 +68,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let cancelled = false;
 
-    async function cargarColaborador() {
-  try {
-    const { data, error } = await supabase
-      .from("colaboradores")
-      .select("nombre, rol, activo")
-      .eq("id", userId)
-      .single();
-
-    if (cancelled) return;
-
-    if (error || !data) {
-      setColaborador(null);
-      setError("No se encontró tu perfil de colaborador.");
-    } else {
-      setColaborador(data as Colaborador);
-      setError(null);
+    async function cargar() {
+      if (cancelled) return;
+      await cargarColaborador(userId!);
     }
-  } catch {
-    if (cancelled) return;
-    setColaborador(null);
-    setError("No se pudo conectar para cargar tu perfil. Revisa tu conexión a internet.");
-  }
-}
 
-    void cargarColaborador();
+    void cargar();
 
     return () => {
       cancelled = true;
     };
   }, [session?.user.id]);
 
-    useEffect(() => {
+  useEffect(() => {
     if (!session) return;
 
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -98,13 +103,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (timeoutId) clearTimeout(timeoutId);
     };
   }, [session]);
+
   async function signOut() {
     await supabase.auth.signOut();
     setColaborador(null);
   }
 
+  async function refrescarColaborador() {
+    const userId = session?.user.id;
+    if (!userId) return;
+    await cargarColaborador(userId);
+  }
+
   return (
-    <AuthContext.Provider value={{ session, colaborador, loading, error, signOut }}>
+    <AuthContext.Provider value={{ session, colaborador, loading, error, signOut, refrescarColaborador }}>
       {children}
     </AuthContext.Provider>
   );

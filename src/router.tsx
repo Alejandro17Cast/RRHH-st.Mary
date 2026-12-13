@@ -14,6 +14,8 @@ import { DetalleColaboradorPage } from "./features/rrhh/pages/DetalleColaborador
 import { ReconocimientosPage } from "./features/reconocimientos/pages/ReconocimientosPage";
 import { ColaboradoresPage } from "./features/colaboradores/pages/ColaboradoresPage";
 import { ReportesPage } from "./features/reportes/pages/ReportesPage";
+import { MiCuentaPage } from "./features/cuenta/pages/MiCuentaPage";
+import { AsistenciaPage } from "./features/asistencia/pages/AsistenciaPage";
 
 export function AppRouter() {
   return (
@@ -55,6 +57,14 @@ export function AppRouter() {
           }
         />
         <Route
+          path="/asistencia"
+          element={
+            <ProtectedRoute roles={["RRHH"]}>
+              <AsistenciaPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/configuracion"
           element={
             <ProtectedRoute roles={["RRHH"]}>
@@ -87,7 +97,10 @@ export function AppRouter() {
           }
         />
         <Route path="/reconocimientos" element={<ReconocimientosPage />} />
-      </Route>
+        <Route path="/mi-cuenta" element={<MiCuentaPage />} />
+        
+        
+       </Route>
 
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>

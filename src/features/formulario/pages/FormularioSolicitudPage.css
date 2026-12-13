@@ -369,6 +369,7 @@
 .formulario__tabla-wrap {
   overflow: hidden;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border-radius: var(--f-radius-md);
   border: 1px solid var(--f-border);
 }
@@ -478,7 +479,16 @@
    Responsive
    ========================================================================== */
 
-@media (max-width: 600px) {
+@media (max-width: 575.98px) {
+  .formulario__seccion {
+    padding: 1.1rem;
+  }
+
+  .formulario__seccion--vacaciones::before,
+  .formulario__seccion--permiso::before {
+    margin: 0 -1.1rem 0.4rem;
+  }
+
   .formulario__tipo {
     gap: 1rem;
   }
@@ -488,7 +498,29 @@
     text-align: center;
     justify-content: center;
   }
-}/* ==========================================================================
+
+  /* iOS hace zoom automático al enfocar un input con font-size < 16px */
+  .formulario__campo input[type="date"],
+  .formulario__campo input[type="time"],
+  .formulario__campo input[type="text"],
+  .formulario__campo textarea,
+  .formulario__opciones input[type="text"] {
+    font-size: 16px;
+  }
+
+  .formulario__boton-cancelar,
+  .formulario__boton-pdf {
+    padding: 0.5rem 0.9rem;
+  }
+
+  .formulario__tabla th,
+  .formulario__tabla td {
+    padding: 0.6rem 0.75rem;
+    font-size: 0.8rem;
+  }
+}
+
+/* ==========================================================================
    Animaciones
    ========================================================================== */
 
