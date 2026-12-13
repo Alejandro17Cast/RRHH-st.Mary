@@ -11,7 +11,6 @@ import {
 import {
   exportarReporteSolicitudesAExcel,
   exportarReporteSaldosAExcel,
-  exportarReporteAusentismoAExcel,
   exportarReporteAjustesAExcel,
 } from "../export";
 import {
