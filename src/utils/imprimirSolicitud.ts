@@ -67,6 +67,8 @@ function casilla(marcada: boolean, textoLabel: string) {
 function construirHtml(solicitud: Solicitud, perfil: PerfilSolicitud | null): string {
   const fechaSolicitud = fecha(solicitud.creado_en);
   const esVacaciones = solicitud.tipo === "VACACIONES";
+  const esSubsidio = solicitud.tipo === "SUBSIDIO";
+  const esPermiso = !esVacaciones && !esSubsidio;
 
   // URL absoluta: el documento se imprime dentro de un <iframe> creado al
   // vuelo, así que una ruta relativa podría no resolver igual en todos los
@@ -101,7 +103,31 @@ function construirHtml(solicitud: Solicitud, perfil: PerfilSolicitud | null): st
     </section>`
     : "";
 
-  const seccionPermiso = !esVacaciones
+  const seccionSubsidio = esSubsidio
+    ? `
+    <section class="bloque bloque--navy">
+      <h2>Subsidio (reposo médico INSS)</h2>
+      <table class="tabla-form">
+        <tr>
+          <th>Período</th>
+          <td>
+            Del <span class="linea">${fecha(solicitud.fecha_inicio)}</span>
+            al <span class="linea">${fecha(solicitud.fecha_fin)}</span>
+          </td>
+        </tr>
+        <tr>
+          <th>Constancia</th>
+          <td>${casilla(solicitud.constancia_recibida, "Recibida por RRHH")}</td>
+        </tr>
+        <tr>
+          <th>Observaciones</th>
+          <td><span class="linea linea--larga">${texto(solicitud.observaciones, "")}</span></td>
+        </tr>
+      </table>
+    </section>`
+    : "";
+
+  const seccionPermiso = esPermiso
     ? `
     <section class="bloque bloque--navy">
       <h2>Solicitud de permiso <small>(citas médicas, permisos extraordinarios, etc.)</small></h2>
@@ -220,13 +246,15 @@ function construirHtml(solicitud: Solicitud, perfil: PerfilSolicitud | null): st
     <div class="tipo-caja">
       <strong>Tipo de solicitud</strong>
       ${casilla(esVacaciones, "Vacaciones")}
-      ${casilla(!esVacaciones, "Permiso")}
+      ${casilla(esPermiso, "Permiso")}
+      ${casilla(esSubsidio, "Subsidio")}
       ${casilla(false, "Deducción de salario")}
-      <em>Generado desde el portal del colaborador</em>
+      <em>${esSubsidio ? "Registrado por Recursos Humanos" : "Generado desde el portal del colaborador"}</em>
     </div>
 
     ${seccionVacaciones}
     ${seccionPermiso}
+    ${seccionSubsidio}
 
     <div class="firmas">
       <div class="firma"><span></span>Colaborador</div>

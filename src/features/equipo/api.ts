@@ -1,18 +1,25 @@
 import { supabase } from "../../lib/supabase";
 import { unoDeRelacion } from "../../utils/supabase-helpers";
+import { notificarDecisionSolicitud } from "../../lib/notificaciones";
 
 export type MiembroEquipo = {
   id: string;
   nombre: string;
   codigo: string;
   tipoPersonalNombre: string;
+  fotoUrl: string | null;
   saldo: number;
 };
 
+// La tabla `colaboradores` solo deja ver la fila propia (o todas, si eres
+// RRHH) — para el equipo de un encargado de área real se usa
+// `colaboradores_directorio` (nombre/código/tipo/foto, sin campos sensibles)
+// y la función `saldo_de_mi_equipo()`, que internamente ya filtra por el área
+// (o áreas delegadas) de quien llama.
 export async function obtenerMiEquipo(miId: string): Promise<MiembroEquipo[]> {
   const { data: yo, error: errorYo } = await supabase
-    .from("colaboradores")
-    .select("area_id")
+    .from("colaboradores_directorio")
+    .select("area_nombre")
     .eq("id", miId)
     .single();
 
@@ -21,65 +28,67 @@ export async function obtenerMiEquipo(miId: string): Promise<MiembroEquipo[]> {
   const hoy = new Date().toISOString().slice(0, 10);
   const { data: delegacionesActivas, error: errorDeleg } = await supabase
     .from("delegaciones_aprobacion")
-    .select("area_id")
+    .select("areas(nombre)")
     .eq("delegado_id", miId)
     .lte("fecha_inicio", hoy)
     .gte("fecha_fin", hoy);
 
   if (errorDeleg) throw errorDeleg;
 
-  const areaIds = Array.from(
-    new Set(
-      [yo.area_id, ...(delegacionesActivas ?? []).map((d) => d.area_id)].filter(
-        (id): id is string => Boolean(id)
-      )
-    )
+  const areaNombres = new Set(
+    [
+      yo.area_nombre,
+      ...(delegacionesActivas ?? []).map(
+        (d) => unoDeRelacion(d.areas as { nombre: string } | { nombre: string }[] | null)?.nombre
+      ),
+    ].filter((n): n is string => Boolean(n))
   );
 
-  if (areaIds.length === 0) return [];
+  if (areaNombres.size === 0) return [];
 
-  const { data: colaboradores, error } = await supabase
-    .from("colaboradores")
-    .select("id, nombre, codigo, tipos_personal(nombre)")
-    .in("area_id", areaIds)
-    .eq("activo", true)
+  const { data: directorio, error } = await supabase
+    .from("colaboradores_directorio")
+    .select("id, nombre, codigo, tipo_personal_nombre, foto_url, area_nombre")
     .neq("id", miId);
 
   if (error) throw error;
-  if (!colaboradores || colaboradores.length === 0) return [];
 
-  const ids = colaboradores.map((c) => c.id);
+  const miEquipo = (directorio ?? []).filter((c) => areaNombres.has(c.area_nombre));
+  if (miEquipo.length === 0) return [];
 
-  const { data: saldos, error: errorSaldos } = await supabase
-    .from("saldo_vacaciones")
-    .select("colaborador_id, saldo_actual")
-    .in("colaborador_id", ids);
-
+  const { data: saldos, error: errorSaldos } = await supabase.rpc("saldo_de_mi_equipo");
   if (errorSaldos) throw errorSaldos;
 
-  const saldoPorId = new Map((saldos ?? []).map((s) => [s.colaborador_id, s.saldo_actual]));
+  const saldoPorId = new Map(
+    ((saldos ?? []) as { colaborador_id: string; saldo_actual: number }[]).map((s) => [
+      s.colaborador_id,
+      s.saldo_actual,
+    ])
+  );
 
-  return colaboradores.map((c) => ({
+  return miEquipo.map((c) => ({
     id: c.id,
     nombre: c.nombre,
-    codigo: c.codigo,
-    tipoPersonalNombre:
-      unoDeRelacion(c.tipos_personal as { nombre: string } | { nombre: string }[] | null)?.nombre ?? "—",
+    codigo: c.codigo ?? "—",
+    tipoPersonalNombre: c.tipo_personal_nombre ?? "—",
+    fotoUrl: c.foto_url,
     saldo: saldoPorId.get(c.id) ?? 0,
   }));
 }
 
 function calcularRangoAusencia(
-  tipo: "VACACIONES" | "PERMISO",
+  tipo: "VACACIONES" | "PERMISO" | "SUBSIDIO",
   fechaInicio: string | null,
   fechaFin: string | null,
   fechaPermiso: string | null,
   duracion: string | null,
   fechaRegreso: string | null
 ): { inicio: string; fin: string } {
-  if (tipo === "VACACIONES") {
+  // Un subsidio (reposo INSS) reutiliza fecha_inicio/fecha_fin igual que
+  // vacaciones — no pasa por fecha_permiso.
+  if (tipo === "VACACIONES" || tipo === "SUBSIDIO") {
     if (!fechaInicio || !fechaFin) {
-      throw new Error("Solicitud de vacaciones sin fecha de inicio o fin.");
+      throw new Error("Solicitud de vacaciones o subsidio sin fecha de inicio o fin.");
     }
     return { inicio: fechaInicio, fin: fechaFin };
   }
@@ -155,6 +164,7 @@ export async function aprobarSolicitudArea(solicitudId: string) {
     .update({ estado: "APROBADA_AREA" })
     .eq("id", solicitudId);
   if (error) throw error;
+  void notificarDecisionSolicitud(solicitudId, { aprobada: true, quienDecide: "AREA" });
 }
 
 export async function rechazarSolicitudArea(solicitudId: string, motivo: string) {
@@ -172,6 +182,7 @@ export async function rechazarSolicitudArea(solicitudId: string, motivo: string)
     .update({ estado: "RECHAZADA", motivo_rechazo: motivoLimpio })
     .eq("id", solicitudId);
   if (error) throw error;
+  void notificarDecisionSolicitud(solicitudId, { aprobada: false, quienDecide: "AREA", motivoRechazo: motivoLimpio });
 }
 
 export type AusenciaEquipo = {

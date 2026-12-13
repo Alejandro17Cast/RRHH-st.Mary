@@ -1,23 +1,23 @@
 import { supabase } from "../../lib/supabase";
-import { unoDeRelacion } from "../../utils/supabase-helpers";
 
 export type ColaboradorDirectorio = {
   id: string;
   nombre: string;
   areaNombre: string;
+  fotoUrl: string | null;
 };
 
 export async function obtenerDirectorio(): Promise<ColaboradorDirectorio[]> {
   const { data, error } = await supabase
-    .from("colaboradores")
-    .select("id, nombre, areas(nombre)")
-    .eq("activo", true)
+    .from("colaboradores_directorio")
+    .select("id, nombre, area_nombre, foto_url")
     .order("nombre");
   if (error) throw error;
   return (data ?? []).map((c) => ({
     id: c.id,
     nombre: c.nombre,
-    areaNombre: unoDeRelacion(c.areas as { nombre: string } | { nombre: string }[] | null)?.nombre ?? "—",
+    areaNombre: c.area_nombre ?? "—",
+    fotoUrl: c.foto_url,
   }));
 }
 
@@ -26,7 +26,9 @@ export type EstadoReconocimiento = "PENDIENTE" | "APROBADO" | "RECHAZADO";
 export type Reconocimiento = {
   id: string;
   autorNombre: string;
+  autorFotoUrl: string | null;
   destinatarioNombre: string;
+  destinatarioFotoUrl: string | null;
   mensaje: string;
   color: string;
   icono: string;
@@ -43,15 +45,26 @@ type FilaReconocimiento = {
   estado: EstadoReconocimiento;
   motivo_rechazo: string | null;
   creado_en: string;
-  autor: { nombre: string } | { nombre: string }[] | null;
-  destinatario: { nombre: string } | { nombre: string }[] | null;
+  autor_id: string;
+  destinatario_id: string;
 };
 
-function mapearReconocimiento(r: FilaReconocimiento): Reconocimiento {
+// El nombre/foto de autor y destinatario se resuelven contra el directorio
+// (colaboradores_directorio) en vez de embeber contra `colaboradores`: esa
+// tabla solo deja ver la fila propia o, si eres RRHH, todas — para cualquier
+// otro colaborador viendo El Muro, el autor/destinatario ajeno saldría null.
+function mapearReconocimiento(
+  r: FilaReconocimiento,
+  directorioPorId: Map<string, ColaboradorDirectorio>
+): Reconocimiento {
+  const autor = directorioPorId.get(r.autor_id);
+  const destinatario = directorioPorId.get(r.destinatario_id);
   return {
     id: r.id,
-    autorNombre: unoDeRelacion(r.autor)?.nombre ?? "—",
-    destinatarioNombre: unoDeRelacion(r.destinatario)?.nombre ?? "—",
+    autorNombre: autor?.nombre ?? "—",
+    autorFotoUrl: autor?.fotoUrl ?? null,
+    destinatarioNombre: destinatario?.nombre ?? "—",
+    destinatarioFotoUrl: destinatario?.fotoUrl ?? null,
     mensaje: r.mensaje,
     color: r.color,
     icono: r.icono,
@@ -61,27 +74,35 @@ function mapearReconocimiento(r: FilaReconocimiento): Reconocimiento {
   };
 }
 
-const SELECT_BASE =
-  "id, mensaje, color, icono, estado, motivo_rechazo, creado_en, autor:autor_id(nombre), destinatario:destinatario_id(nombre)";
+const SELECT_BASE = "id, mensaje, color, icono, estado, motivo_rechazo, creado_en, autor_id, destinatario_id";
+
+async function directorioPorId(): Promise<Map<string, ColaboradorDirectorio>> {
+  const directorio = await obtenerDirectorio();
+  return new Map(directorio.map((c) => [c.id, c]));
+}
 
 export async function obtenerMuroAprobados(): Promise<Reconocimiento[]> {
-  const { data, error } = await supabase
-    .from("reconocimientos")
-    .select(SELECT_BASE)
-    .eq("estado", "APROBADO")
-    .order("creado_en", { ascending: false });
+  const [{ data, error }, directorio] = await Promise.all([
+    supabase.from("reconocimientos").select(SELECT_BASE).eq("estado", "APROBADO").order("creado_en", {
+      ascending: false,
+    }),
+    directorioPorId(),
+  ]);
   if (error) throw error;
-  return (data ?? []).map(mapearReconocimiento);
+  return (data ?? []).map((r) => mapearReconocimiento(r, directorio));
 }
 
 export async function obtenerMisReconocimientos(miId: string): Promise<Reconocimiento[]> {
-  const { data, error } = await supabase
-    .from("reconocimientos")
-    .select(SELECT_BASE)
-    .or(`autor_id.eq.${miId},destinatario_id.eq.${miId}`)
-    .order("creado_en", { ascending: false });
+  const [{ data, error }, directorio] = await Promise.all([
+    supabase
+      .from("reconocimientos")
+      .select(SELECT_BASE)
+      .or(`autor_id.eq.${miId},destinatario_id.eq.${miId}`)
+      .order("creado_en", { ascending: false }),
+    directorioPorId(),
+  ]);
   if (error) throw error;
-  return (data ?? []).map(mapearReconocimiento);
+  return (data ?? []).map((r) => mapearReconocimiento(r, directorio));
 }
 
 export async function crearReconocimiento(
@@ -102,13 +123,14 @@ export async function crearReconocimiento(
 }
 
 export async function obtenerPendientesAprobacion(): Promise<Reconocimiento[]> {
-  const { data, error } = await supabase
-    .from("reconocimientos")
-    .select(SELECT_BASE)
-    .eq("estado", "PENDIENTE")
-    .order("creado_en", { ascending: true });
+  const [{ data, error }, directorio] = await Promise.all([
+    supabase.from("reconocimientos").select(SELECT_BASE).eq("estado", "PENDIENTE").order("creado_en", {
+      ascending: true,
+    }),
+    directorioPorId(),
+  ]);
   if (error) throw error;
-  return (data ?? []).map(mapearReconocimiento);
+  return (data ?? []).map((r) => mapearReconocimiento(r, directorio));
 }
 
 export async function aprobarReconocimiento(id: string) {

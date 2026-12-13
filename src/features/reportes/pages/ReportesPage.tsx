@@ -11,7 +11,6 @@ import {
 import {
   exportarReporteSolicitudesAExcel,
   exportarReporteSaldosAExcel,
-  exportarReporteAusentismoAExcel,
   exportarReporteAjustesAExcel,
 } from "../export";
 import {
@@ -21,10 +20,17 @@ import {
   type OpcionSimple,
 } from "../../colaboradores/api";
 import type { TipoSolicitud, EstadoSolicitud } from "../../formulario/api";
+import { diasSubsidio } from "../../rrhh/api";
 import { formatDias } from "../../../utils/format";
 import "./ReportesPage.css";
 
 type Tab = "solicitudes" | "saldos" | "ausentismo" | "ajustes";
+
+const TIPO_LABEL: Record<TipoSolicitud, string> = {
+  VACACIONES: "Vacaciones",
+  PERMISO: "Permiso",
+  SUBSIDIO: "Subsidio",
+};
 
 const ESTADO_LABEL: Record<string, string> = {
   PENDIENTE: "Pendiente",
@@ -246,9 +252,11 @@ async function exportarSaldos() {
   const resumenAus = useMemo(() => {
     const diasVacaciones = filasAus.reduce((acc, f) => acc + f.diasVacaciones, 0);
     const permisos = filasAus.reduce((acc, f) => acc + f.cantidadPermisos, 0);
+    const diasSubsidio = filasAus.reduce((acc, f) => acc + f.diasSubsidio, 0);
     return {
       diasVacaciones: Math.round(diasVacaciones * 100) / 100,
       permisos,
+      diasSubsidio: Math.round(diasSubsidio * 100) / 100,
       masAusente: filasAus[0] ?? null,
     };
   }, [filasAus]);
@@ -407,6 +415,7 @@ async function exportarSaldos() {
                 <option value="">Todos</option>
                 <option value="VACACIONES">Vacaciones</option>
                 <option value="PERMISO">Permiso</option>
+                <option value="SUBSIDIO">Subsidio</option>
               </select>
             </label>
             <label className="reportes__campo">
@@ -498,15 +507,21 @@ async function exportarSaldos() {
                         <tr key={f.id}>
                           <td>{f.colaboradorNombre}</td>
                           <td>{f.areaNombre}</td>
-                          <td>{f.tipo === "VACACIONES" ? "Vacaciones" : "Permiso"}</td>
+                          <td>{TIPO_LABEL[f.tipo]}</td>
                           <td>
-                            {f.tipo === "VACACIONES"
+                            {f.tipo === "VACACIONES" || f.tipo === "SUBSIDIO"
                               ? `${new Date(f.fechaInicio!).toLocaleDateString("es-NI")} - ${new Date(
                                   f.fechaFin!
                                 ).toLocaleDateString("es-NI")}`
                               : new Date(f.fechaPermiso!).toLocaleDateString("es-NI")}
                           </td>
-                          <td>{f.diasSolicitados != null ? formatDias(f.diasSolicitados) : "—"}</td>
+                          <td>
+                            {f.tipo === "SUBSIDIO"
+                              ? formatDias(diasSubsidio(f.fechaInicio, f.fechaFin))
+                              : f.diasSolicitados != null
+                                ? formatDias(f.diasSolicitados)
+                                : "—"}
+                          </td>
                           <td>
                             <span className={`reportes__badge reportes__badge--${f.estado.toLowerCase()}`}>
                               {ESTADO_LABEL[f.estado] ?? f.estado}
@@ -706,6 +721,10 @@ async function exportarSaldos() {
                   <span className="reportes__tarjeta-etiqueta">Permisos</span>
                   <span className="reportes__tarjeta-valor">{resumenAus.permisos}</span>
                 </div>
+                <div className="reportes__tarjeta">
+                  <span className="reportes__tarjeta-etiqueta">Días de subsidio</span>
+                  <span className="reportes__tarjeta-valor">{formatDias(resumenAus.diasSubsidio)}</span>
+                </div>
                 <div className="reportes__tarjeta reportes__tarjeta--principal">
                   <span className="reportes__tarjeta-etiqueta">Con más ausencias</span>
                   <span className="reportes__tarjeta-valor reportes__tarjeta-valor--texto">
@@ -745,6 +764,7 @@ async function exportarSaldos() {
                         <th>Días vacaciones</th>
                         <th>Permisos</th>
                         <th>Días permiso (equiv.)</th>
+                        <th>Días subsidio</th>
                         <th>Total días</th>
                       </tr>
                     </thead>
@@ -756,6 +776,7 @@ async function exportarSaldos() {
                           <td>{formatDias(f.diasVacaciones)}</td>
                           <td>{f.cantidadPermisos}</td>
                           <td>{formatDias(f.diasPermisoEquivalentes)}</td>
+                          <td>{formatDias(f.diasSubsidio)}</td>
                           <td>
                             <strong>{formatDias(f.totalDiasAusencia)}</strong>
                           </td>

@@ -1,7 +1,8 @@
 import { supabase } from "../../lib/supabase";
 import { unoDeRelacion } from "../../utils/supabase-helpers";
+import { notificarNuevaSolicitud } from "../../lib/notificaciones";
 
-export type TipoSolicitud = "VACACIONES" | "PERMISO";
+export type TipoSolicitud = "VACACIONES" | "PERMISO" | "SUBSIDIO";
 
 export type EstadoSolicitud =
   | "PENDIENTE"
@@ -37,6 +38,7 @@ export type Solicitud = {
   motivo_permiso: MotivoPermiso | null;
   motivo_otro: string | null;
   observaciones: string | null;
+  constancia_recibida: boolean;
   estado: EstadoSolicitud;
   creado_en: string;
 };
@@ -80,7 +82,7 @@ export async function obtenerMisSolicitudes(colaboradorId: string) {
   const { data, error } = await supabase
     .from("solicitudes")
     .select(
-      "id, tipo, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, hora_inicio, hora_fin, duracion, fecha_regreso, motivo_permiso, motivo_otro, observaciones, estado, creado_en"
+      "id, tipo, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, hora_inicio, hora_fin, duracion, fecha_regreso, motivo_permiso, motivo_otro, observaciones, constancia_recibida, estado, creado_en"
     )
     .eq("colaborador_id", colaboradorId)
     .order("creado_en", { ascending: false });
@@ -125,16 +127,21 @@ export async function crearSolicitudVacaciones(input: {
     }
   }
 
-  const { error } = await supabase.from("solicitudes").insert({
-    colaborador_id: colaboradorId,
-    tipo: "VACACIONES",
-    fecha_inicio: fechaInicio,
-    fecha_fin: fechaFin,
-    fecha_regreso: fechaRegreso || null,
-    observaciones: observaciones || null,
-  });
+  const { data, error } = await supabase
+    .from("solicitudes")
+    .insert({
+      colaborador_id: colaboradorId,
+      tipo: "VACACIONES",
+      fecha_inicio: fechaInicio,
+      fecha_fin: fechaFin,
+      fecha_regreso: fechaRegreso || null,
+      observaciones: observaciones || null,
+    })
+    .select("id")
+    .single();
 
   if (error) throw error;
+  if (data) void notificarNuevaSolicitud(data.id);
 }
 
 export async function crearSolicitudPermiso(input: {
@@ -179,20 +186,25 @@ export async function crearSolicitudPermiso(input: {
     throw new Error("Especifica el motivo en 'Otro'.");
   }
 
-  const { error } = await supabase.from("solicitudes").insert({
-    colaborador_id: colaboradorId,
-    tipo: "PERMISO",
-    fecha_permiso: fechaPermiso,
-    hora_inicio: horaInicio || null,
-    hora_fin: horaFin || null,
-    duracion,
-    fecha_regreso: fechaRegreso || null,
-    motivo_permiso: motivoPermiso,
-    motivo_otro: motivoPermiso === "OTRO" ? motivoOtro || null : null,
-    observaciones: observaciones || null,
-  });
+  const { data, error } = await supabase
+    .from("solicitudes")
+    .insert({
+      colaborador_id: colaboradorId,
+      tipo: "PERMISO",
+      fecha_permiso: fechaPermiso,
+      hora_inicio: horaInicio || null,
+      hora_fin: horaFin || null,
+      duracion,
+      fecha_regreso: fechaRegreso || null,
+      motivo_permiso: motivoPermiso,
+      motivo_otro: motivoPermiso === "OTRO" ? motivoOtro || null : null,
+      observaciones: observaciones || null,
+    })
+    .select("id")
+    .single();
 
   if (error) throw error;
+  if (data) void notificarNuevaSolicitud(data.id);
 }
 
 export async function cancelarSolicitud(id: string) {

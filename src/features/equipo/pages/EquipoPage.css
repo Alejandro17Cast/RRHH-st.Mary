@@ -85,6 +85,11 @@
   color: var(--e-muted);
   font-size: 0.9rem;
   margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 96px;
 }
 
 /* ==========================================================================
@@ -94,6 +99,7 @@
 .equipo__tabla-wrap {
   overflow: hidden;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border-radius: var(--e-radius-md);
   border: 1px solid var(--e-border);
 }
@@ -119,6 +125,30 @@
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+
+.equipo__celda-nombre {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.equipo__avatar {
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.equipo__avatar--iniciales {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--e-navy);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 700;
 }
 
 .equipo__tabla tbody tr:last-child td {
@@ -315,6 +345,8 @@ button:disabled {
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--e-muted);
+  flex: 1;
+  min-width: 160px;
 }
 
 .equipo__campo select,
@@ -351,7 +383,8 @@ button:disabled {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
   background: var(--e-bg);
   padding: 0.65rem 0.9rem;
   border-radius: var(--e-radius-md);
@@ -375,21 +408,6 @@ button:disabled {
   background: color-mix(in srgb, var(--e-rose-soft) 70%, white);
 }
 
-/* ==========================================================================
-   Responsive
-   ========================================================================== */
-
-@media (max-width: 600px) {
-  .equipo__solicitud-acciones {
-    flex-wrap: wrap;
-  }
-
-  .equipo__boton-aprobar,
-  .equipo__boton-rechazar {
-    flex: 1;
-    text-align: center;
-  }
-}
 .equipo__header {
   display: flex;
   flex-direction: column;
@@ -411,6 +429,7 @@ button:disabled {
   gap: 0.3rem;
   min-height: 2.75rem;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border-bottom: 1px solid var(--e-border);
   scrollbar-width: thin;
 }
@@ -434,8 +453,6 @@ button:disabled {
   cursor: pointer;
   transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
 }
-
-
 
 .equipo__tab:hover {
   color: var(--e-navy);
@@ -462,7 +479,36 @@ button:disabled {
 .equipo__tab:focus-visible {
   outline: 2px solid var(--e-navy);
   outline-offset: -2px;
-}/* ==========================================================================
+}
+
+/* ==========================================================================
+   Responsive
+   ========================================================================== */
+
+@media (max-width: 575.98px) {
+  .equipo__solicitud-acciones {
+    flex-wrap: wrap;
+  }
+
+  .equipo__boton-aprobar,
+  .equipo__boton-rechazar {
+    flex: 1;
+    text-align: center;
+  }
+
+  .equipo__delegacion-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* iOS hace zoom automático al enfocar un campo con font-size < 16px */
+  .equipo__campo select,
+  .equipo__campo input {
+    font-size: 16px;
+  }
+}
+
+/* ==========================================================================
    Animaciones
    ========================================================================== */
 

@@ -192,22 +192,42 @@
 
   .sidebar__top {
     flex-direction: row;
+    width: auto;
   }
 
   .sidebar__nav {
     flex-direction: row;
     flex: 1;
     width: auto;
+    min-width: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
   .sidebar__item {
     justify-content: center;
+    flex-shrink: 0;
   }
 
-  .sidebar__footer {
-    border-top: none;
-    padding-top: 0;
-    flex-direction: row;
-    width: auto;
+  .sidebar__item span {
+    display: none;
   }
+}
+.sidebar__avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 2px solid rgba(255, 255, 255, 0.5);
+}
+
+.sidebar__avatar--inicial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.15);
+  color: white;
+  font-weight: 700;
+  font-size: 0.85rem;
 }

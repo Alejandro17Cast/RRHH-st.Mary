@@ -32,6 +32,21 @@ const ICONOS = ["⭐", "🎉", "👏", "💚", "🏆", "🙌", "💡", "❤️"]
 
 type Tab = "muro" | "redactar" | "mios" | "pendientes";
 
+function Avatar({ nombre, fotoUrl }: { nombre: string; fotoUrl: string | null }) {
+  const iniciales = nombre
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join("")
+    .toUpperCase();
+  return fotoUrl ? (
+    <img src={fotoUrl} alt={nombre} className="reconocimientos__avatar" />
+  ) : (
+    <span className="reconocimientos__avatar reconocimientos__avatar--iniciales">{iniciales}</span>
+  );
+}
+
 function extraerMensaje(err: unknown, fallback: string): string {
   if (
     err &&
@@ -227,7 +242,11 @@ export function ReconocimientosPage() {
                 <div key={r.id} className="reconocimientos__tarjeta" style={{ background: r.color }}>
                   <span className="reconocimientos__tarjeta-icono">{r.icono}</span>
                   <p className="reconocimientos__tarjeta-nombres">
-                    {r.autorNombre} → {r.destinatarioNombre}
+                    <Avatar nombre={r.autorNombre} fotoUrl={r.autorFotoUrl} />
+                    {r.autorNombre}
+                    <span className="reconocimientos__flecha">→</span>
+                    <Avatar nombre={r.destinatarioNombre} fotoUrl={r.destinatarioFotoUrl} />
+                    {r.destinatarioNombre}
                   </p>
                   <p className="reconocimientos__tarjeta-mensaje">{r.mensaje}</p>
                   <span className="reconocimientos__tarjeta-fecha">
@@ -256,6 +275,15 @@ export function ReconocimientosPage() {
                     </option>
                   ))}
               </select>
+              {destinatarioId && (
+                <div className="reconocimientos__destinatario-elegido">
+                  <Avatar
+                    nombre={directorio.find((c) => c.id === destinatarioId)?.nombre ?? ""}
+                    fotoUrl={directorio.find((c) => c.id === destinatarioId)?.fotoUrl ?? null}
+                  />
+                  {directorio.find((c) => c.id === destinatarioId)?.nombre}
+                </div>
+              )}
             </label>
 
             <label className="reconocimientos__campo">
@@ -306,7 +334,16 @@ export function ReconocimientosPage() {
               <div className="reconocimientos__tarjeta reconocimientos__tarjeta--previa" style={{ background: color }}>
                 <span className="reconocimientos__tarjeta-icono">{icono}</span>
                 <p className="reconocimientos__tarjeta-nombres">
-                  Tú → {directorio.find((c) => c.id === destinatarioId)?.nombre ?? "..."}
+                  <Avatar nombre={colaborador?.nombre ?? "Tú"} fotoUrl={colaborador?.fotoUrl ?? null} />
+                  Tú
+                  <span className="reconocimientos__flecha">→</span>
+                  {destinatarioId && (
+                    <Avatar
+                      nombre={directorio.find((c) => c.id === destinatarioId)?.nombre ?? ""}
+                      fotoUrl={directorio.find((c) => c.id === destinatarioId)?.fotoUrl ?? null}
+                    />
+                  )}
+                  {directorio.find((c) => c.id === destinatarioId)?.nombre ?? "..."}
                 </p>
                 <p className="reconocimientos__tarjeta-mensaje">
                   {mensaje.trim() || "Así se verá tu nota en el muro."}
@@ -332,7 +369,11 @@ export function ReconocimientosPage() {
                 <div key={r.id} className="reconocimientos__tarjeta" style={{ background: r.color }}>
                   <span className="reconocimientos__tarjeta-icono">{r.icono}</span>
                   <p className="reconocimientos__tarjeta-nombres">
-                    {r.autorNombre} → {r.destinatarioNombre}
+                    <Avatar nombre={r.autorNombre} fotoUrl={r.autorFotoUrl} />
+                    {r.autorNombre}
+                    <span className="reconocimientos__flecha">→</span>
+                    <Avatar nombre={r.destinatarioNombre} fotoUrl={r.destinatarioFotoUrl} />
+                    {r.destinatarioNombre}
                     <span className={`reconocimientos__badge reconocimientos__badge--${r.estado.toLowerCase()}`}>
                       {ESTADO_LABEL[r.estado]}
                     </span>
@@ -359,7 +400,11 @@ export function ReconocimientosPage() {
                 <div key={r.id} className="reconocimientos__tarjeta" style={{ background: r.color }}>
                   <span className="reconocimientos__tarjeta-icono">{r.icono}</span>
                   <p className="reconocimientos__tarjeta-nombres">
-                    {r.autorNombre} → {r.destinatarioNombre}
+                    <Avatar nombre={r.autorNombre} fotoUrl={r.autorFotoUrl} />
+                    {r.autorNombre}
+                    <span className="reconocimientos__flecha">→</span>
+                    <Avatar nombre={r.destinatarioNombre} fotoUrl={r.destinatarioFotoUrl} />
+                    {r.destinatarioNombre}
                   </p>
                   <p className="reconocimientos__tarjeta-mensaje">{r.mensaje}</p>
                   <span className="reconocimientos__tarjeta-fecha">

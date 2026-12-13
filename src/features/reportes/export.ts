@@ -8,6 +8,7 @@ import type {
 } from "./api";
 import { obtenerDesgloceAnual } from "./api";
 import type { ColaboradorConSaldo } from "../colaboradores/api";
+import { diasSubsidio } from "../rrhh/api";
 
 // -----------------------------------------------------------------------
 // Estilo compartido — encabezado de marca (logo + título) y tabla
@@ -372,7 +373,7 @@ async function descargarWorkbook(workbook: ExcelJS.Workbook, nombreArchivo: stri
   URL.revokeObjectURL(url);
 }
 
-const TIPO_LABEL: Record<string, string> = { VACACIONES: "Vacaciones", PERMISO: "Permiso" };
+const TIPO_LABEL: Record<string, string> = { VACACIONES: "Vacaciones", PERMISO: "Permiso", SUBSIDIO: "Subsidio" };
 
 const ESTADO_LABEL: Record<string, string> = {
   PENDIENTE: "Pendiente",
@@ -417,9 +418,9 @@ export async function exportarReporteSolicitudesAExcel(
       colaborador: f.colaboradorNombre,
       area: f.areaNombre,
       tipo: TIPO_LABEL[f.tipo] ?? f.tipo,
-      desdeF: f.tipo === "VACACIONES" ? f.fechaInicio ?? "" : f.fechaPermiso ?? "",
-      hastaF: f.tipo === "VACACIONES" ? f.fechaFin ?? "" : f.fechaPermiso ?? "",
-      dias: f.diasSolicitados ?? "",
+      desdeF: f.tipo === "VACACIONES" || f.tipo === "SUBSIDIO" ? f.fechaInicio ?? "" : f.fechaPermiso ?? "",
+      hastaF: f.tipo === "VACACIONES" || f.tipo === "SUBSIDIO" ? f.fechaFin ?? "" : f.fechaPermiso ?? "",
+      dias: f.tipo === "SUBSIDIO" ? diasSubsidio(f.fechaInicio, f.fechaFin) : f.diasSolicitados ?? "",
       estado: ESTADO_LABEL[f.estado] ?? f.estado,
       creado: f.creadoEn.slice(0, 10),
     });
@@ -486,6 +487,7 @@ export async function exportarReporteAusentismoAExcel(
     { header: "Días de vacaciones", key: "diasVac", width: 16, numerica: true, numFmt: "0.0" },
     { header: "Permisos (cant.)", key: "permisos", width: 14, numerica: true, numFmt: "0" },
     { header: "Días de permiso (equiv.)", key: "diasPermiso", width: 18, numerica: true, numFmt: "0.0" },
+    { header: "Días de subsidio", key: "diasSubsidio", width: 16, numerica: true, numFmt: "0.0" },
     { header: "Total días de ausencia", key: "total", width: 18, numerica: true, numFmt: "0.0" },
   ];
 
@@ -505,6 +507,7 @@ export async function exportarReporteAusentismoAExcel(
       diasVac: f.diasVacaciones,
       permisos: f.cantidadPermisos,
       diasPermiso: f.diasPermisoEquivalentes,
+      diasSubsidio: f.diasSubsidio,
       total: f.totalDiasAusencia,
     });
     estilizarFilaDatos(fila, columnas, indice);

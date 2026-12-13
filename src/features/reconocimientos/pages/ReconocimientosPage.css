@@ -94,6 +94,7 @@
   gap: 0.3rem;
   min-height: 2.75rem;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border-bottom: 1px solid var(--rec-border);
   scrollbar-width: thin;
 }
@@ -324,6 +325,7 @@
 .reconocimientos__muro .reconocimientos__tarjeta:hover {
   transform: rotate(0deg) scale(1.02);
   transition: transform 0.15s ease;
+  z-index: 1;
 }
 
 .reconocimientos__tarjeta-icono {
@@ -354,6 +356,41 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
+}
+
+.reconocimientos__avatar {
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  object-fit: cover;
+  margin-right: 0.35rem;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.8);
+}
+
+.reconocimientos__avatar--iniciales {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--rec-navy);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.reconocimientos__flecha {
+  margin: 0 0.4rem;
+  opacity: 0.6;
+}
+
+.reconocimientos__destinatario-elegido {
+  display: flex;
+  align-items: center;
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--rec-navy);
 }
 
 .reconocimientos__tarjeta-mensaje {
@@ -481,7 +518,7 @@ button:disabled {
    Responsive
    ========================================================================== */
 
-@media (max-width: 600px) {
+@media (max-width: 575.98px) {
   .reconocimientos__acciones {
     flex-wrap: wrap;
   }
@@ -490,5 +527,37 @@ button:disabled {
   .reconocimientos__boton-rechazar {
     flex: 1;
     text-align: center;
+  }
+
+  /* iOS hace zoom automático al enfocar un campo con font-size < 16px */
+  .reconocimientos__campo select,
+  .reconocimientos__campo textarea {
+    font-size: 16px;
+  }
+}
+
+/* ==========================================================================
+   Desktop / XL — el muro se acomoda en varias columnas, como un corcho
+   real, en vez de una sola columna angosta flotando en medio de la pantalla.
+   ========================================================================== */
+
+@media (min-width: 768px) {
+  .reconocimientos__muro {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 1.1rem;
+    align-items: start;
+  }
+}
+
+@media (min-width: 992px) {
+  .reconocimientos {
+    max-width: 1100px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .reconocimientos {
+    max-width: 1300px;
   }
 }

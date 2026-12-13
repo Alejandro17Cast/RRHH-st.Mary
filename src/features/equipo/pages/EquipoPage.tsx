@@ -34,6 +34,21 @@ function seSolapan(aInicio: string, aFin: string, bInicio: string, bFin: string)
   return !(aFin < bInicio || aInicio > bFin);
 }
 
+function Avatar({ nombre, fotoUrl }: { nombre: string; fotoUrl: string | null }) {
+  const iniciales = nombre
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join("")
+    .toUpperCase();
+  return fotoUrl ? (
+    <img src={fotoUrl} alt={nombre} className="equipo__avatar" />
+  ) : (
+    <span className="equipo__avatar equipo__avatar--iniciales">{iniciales}</span>
+  );
+}
+
 function extraerMensaje(err: unknown, fallback: string): string {
   if (
     err &&
@@ -273,7 +288,10 @@ export function EquipoPage() {
                   {equipo.map((m) => (
                     <tr key={m.id}>
                       <td>{m.codigo}</td>
-                      <td>{m.nombre}</td>
+                      <td className="equipo__celda-nombre">
+                        <Avatar nombre={m.nombre} fotoUrl={m.fotoUrl} />
+                        {m.nombre}
+                      </td>
                       <td>{m.tipoPersonalNombre}</td>
                       <td className={m.saldo < 0 ? "equipo__saldo--negativo" : ""}>{formatDias(m.saldo)}</td>
                     </tr>

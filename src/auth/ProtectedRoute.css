@@ -20,4 +20,21 @@
   font-size: 0.9rem;
   max-width: 360px;
   margin: 0;
+}.sin-acceso__boton {
+  border: none;
+  background: var(--stm-navy);
+  color: white;
+  padding: 0.6rem 1.4rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  font-family: inherit;
+  margin-top: 0.5rem;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.sin-acceso__boton:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.1);
 }

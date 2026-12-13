@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSession } from "../../../auth/AuthProvider";
 import {
-  obtenerMiSaldo,
   obtenerMisMovimientos,
   obtenerMisVacacionesAprobadas,
   obtenerResumenSaldo,

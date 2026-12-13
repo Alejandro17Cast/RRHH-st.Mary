@@ -2,6 +2,7 @@ import type { Solicitud } from "../formulario/api";
 import { supabase } from "../../lib/supabase";
 import { unoDeRelacion } from "../../utils/supabase-helpers";
 import type { RolColaborador } from "../colaboradores/api";
+import { notificarDecisionSolicitud } from "../../lib/notificaciones";
 export type PanelGeneral = {
   totalDiasAcumulados: number;
   personasFueraHoy: number;
@@ -127,6 +128,7 @@ export async function obtenerSolicitudesParaRRHH(): Promise<SolicitudParaRRHH[]>
 export async function aprobarSolicitudFinal(id: string) {
   const { error } = await supabase.from("solicitudes").update({ estado: "APROBADA" }).eq("id", id);
   if (error) throw error;
+  void notificarDecisionSolicitud(id, { aprobada: true, quienDecide: "RRHH" });
 }
 
 export async function rechazarSolicitudFinal(id: string, motivo: string) {
@@ -135,6 +137,7 @@ export async function rechazarSolicitudFinal(id: string, motivo: string) {
     .update({ estado: "RECHAZADA", motivo_rechazo: motivo })
     .eq("id", id);
   if (error) throw error;
+  void notificarDecisionSolicitud(id, { aprobada: false, quienDecide: "RRHH", motivoRechazo: motivo });
 }
 
 export async function registrarAjusteSaldo(colaboradorId: string, cantidad: number, motivo: string) {
@@ -146,6 +149,63 @@ export async function registrarAjusteSaldo(colaboradorId: string, cantidad: numb
     descripcion: motivo,
   });
   if (error) throw error;
+}
+
+function esFechaValida(fecha: string) {
+  return !Number.isNaN(new Date(fecha).getTime());
+}
+
+// Un subsidio (reposo médico INSS) lo registra RRHH a partir del soporte que
+// el colaborador entrega — no pasa por aprobación de área, así que entra
+// directo como APROBADA. "Vigente" / "Culminado" no se guarda: se calcula
+// comparando fecha_fin con hoy donde se necesite mostrar.
+export async function crearSolicitudSubsidio(input: {
+  colaboradorId: string;
+  fechaInicio: string;
+  fechaFin: string;
+  constanciaRecibida: boolean;
+  observaciones: string;
+}) {
+  const { colaboradorId, fechaInicio, fechaFin, constanciaRecibida } = input;
+  const observaciones = input.observaciones.trim();
+
+  if (!colaboradorId) {
+    throw new Error("Selecciona el colaborador.");
+  }
+  if (!fechaInicio || !fechaFin) {
+    throw new Error("Completa el período del subsidio.");
+  }
+  if (!esFechaValida(fechaInicio) || !esFechaValida(fechaFin)) {
+    throw new Error("Las fechas del subsidio no son válidas.");
+  }
+  if (fechaFin < fechaInicio) {
+    throw new Error("La fecha de fin no puede ser anterior a la fecha de inicio.");
+  }
+
+  const { error } = await supabase.from("solicitudes").insert({
+    colaborador_id: colaboradorId,
+    tipo: "SUBSIDIO",
+    estado: "APROBADA",
+    fecha_inicio: fechaInicio,
+    fecha_fin: fechaFin,
+    constancia_recibida: constanciaRecibida,
+    observaciones: observaciones || null,
+  });
+
+  if (error) throw error;
+}
+
+/** Días calendario inclusivos del período — un subsidio INSS no excluye fines de semana ni feriados. */
+export function diasSubsidio(fechaInicio: string | null, fechaFin: string | null): number {
+  if (!fechaInicio || !fechaFin) return 0;
+  const ms = new Date(fechaFin).getTime() - new Date(fechaInicio).getTime();
+  return Math.round(ms / (1000 * 60 * 60 * 24)) + 1;
+}
+
+export function estaVigenteSubsidio(fechaFin: string | null): boolean {
+  if (!fechaFin) return false;
+  const hoy = new Date().toISOString().slice(0, 10);
+  return fechaFin >= hoy;
 }
 
 export type AusenciaColegio = {
@@ -332,7 +392,7 @@ export async function obtenerTodasLasSolicitudes(): Promise<SolicitudCompleta[]>
   const { data, error } = await supabase
     .from("solicitudes")
     .select(
-      "id, colaborador_id, tipo, estado, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, hora_inicio, hora_fin, duracion, fecha_regreso, motivo_permiso, motivo_otro, observaciones, creado_en, colaboradores!solicitudes_colaborador_id_fkey(nombre, cargo, areas(nombre), jefe:jefe_inmediato_id(nombre))"
+      "id, colaborador_id, tipo, estado, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, hora_inicio, hora_fin, duracion, fecha_regreso, motivo_permiso, motivo_otro, observaciones, constancia_recibida, creado_en, colaboradores!solicitudes_colaborador_id_fkey(nombre, cargo, areas(nombre), jefe:jefe_inmediato_id(nombre))"
     )
     .order("creado_en", { ascending: false });
 
@@ -374,6 +434,7 @@ export async function obtenerTodasLasSolicitudes(): Promise<SolicitudCompleta[]>
       motivo_permiso: s.motivo_permiso,
       motivo_otro: s.motivo_otro,
       observaciones: s.observaciones,
+      constancia_recibida: s.constancia_recibida,
       creado_en: s.creado_en,
       colaboradorNombre: colaborador?.nombre ?? "—",
       areaNombre: area?.nombre ?? "—",

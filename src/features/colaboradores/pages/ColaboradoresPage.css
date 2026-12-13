@@ -116,6 +116,7 @@
 
 .colaboradores__tabla-wrap {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .colaboradores__tabla {
@@ -172,7 +173,7 @@
   flex-direction: row;
   align-items: center;
   gap: 0.5rem;
-} 
+}
 
 /* ==========================================================================
    Animaciones
@@ -234,5 +235,58 @@
   .colaboradores__edicion {
     transition: opacity 150ms linear;
     transform: none !important;
+  }
+}
+
+/* ==========================================================================
+   Responsive
+   ========================================================================== */
+
+@media (max-width: 575.98px) {
+  .colaboradores__seccion {
+    padding: 1rem;
+    border-radius: 0.85rem;
+  }
+
+  .colaboradores__filtros {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .colaboradores__filtros select,
+  .colaboradores__filtros input,
+  .colaboradores__boton-exportar {
+    width: 100%;
+  }
+
+  .colaboradores__boton {
+    width: 100%;
+    text-align: center;
+  }
+
+  .colaboradores__edicion {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0.85rem;
+  }
+
+  .colaboradores__tabla th,
+  .colaboradores__tabla td {
+    padding: 0.6rem 0.65rem;
+    font-size: 0.8rem;
+  }
+
+  /* Objetivos de toque más grandes para dedos, sin tocar el tamaño en escritorio */
+  .colaboradores__boton-editar {
+    padding: 0.5rem 0.9rem;
+    font-size: 0.8rem;
+  }
+}
+
+@media (min-width: 1200px) {
+  .colaboradores {
+    max-width: 1200px;
+    margin: 0 auto;
+    width: 100%;
   }
 }

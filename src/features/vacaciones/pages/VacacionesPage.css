@@ -1,3 +1,4 @@
+/* src/features/vacaciones/pages/VacacionesPage.css */
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 /* ==========================================================================
@@ -378,12 +379,15 @@
 
 .vacaciones__tabla-wrap {
   overflow: hidden;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border-radius: var(--v-radius-md);
   border: 1px solid var(--v-border);
 }
 
 .vacaciones__tabla {
   width: 100%;
+  min-width: 480px;
   border-collapse: collapse;
   font-size: 0.87rem;
 }
@@ -420,16 +424,57 @@
 }
 
 /* ==========================================================================
+   Animaciones
+   ========================================================================== */
+
+.vacaciones {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.vacaciones__boton-solicitar,
+.vacaciones__form-enviar {
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+
+.vacaciones__boton-solicitar:active:not(:disabled),
+.vacaciones__form-enviar:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.vacaciones__confirmacion,
+.vacaciones__form-error {
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+
+@starting-style {
+  .vacaciones__confirmacion,
+  .vacaciones__form-error {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vacaciones__boton-solicitar,
+  .vacaciones__form-enviar,
+  .vacaciones__confirmacion,
+  .vacaciones__form-error {
+    transition: opacity 150ms linear;
+    transform: none !important;
+  }
+}
+
+/* ==========================================================================
    Responsive
    ========================================================================== */
 
-@media (max-width: 900px) {
+@media (max-width: 575.98px), (min-width: 768px) and (max-width: 991.98px) {
   .vacaciones__columnas {
     grid-template-columns: 1fr;
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 575.98px) {
   .vacaciones__solicitar-header {
     align-items: stretch;
     flex-direction: column;
@@ -443,5 +488,11 @@
 
   .vacaciones__columna {
     padding: 1.1rem;
+  }
+
+  /* iOS hace zoom automático al enfocar un input con font-size < 16px */
+  .vacaciones__campo input,
+  .vacaciones__campo textarea {
+    font-size: 16px;
   }
 }
