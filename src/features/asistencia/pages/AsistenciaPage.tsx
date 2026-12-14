@@ -329,7 +329,6 @@ export function AsistenciaPage() {
         excluidoDeReporte: draft.excluidoDeReporte,
         soloSalidaValida: draft.soloSalidaValida,
         marcajeInvertido: draft.marcajeInvertido,
-        activo: draft.activo,
       });
       setExitoPersonas("Guardado.");
       setTimeout(() => setExitoPersonas(""), 2500);
@@ -890,7 +889,6 @@ export function AsistenciaPage() {
                     <th>Excluido</th>
                     <th>Solo salida</th>
                     <th>Marcaje invertido</th>
-                    <th>Activo</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -959,13 +957,6 @@ export function AsistenciaPage() {
                             onChange={(e) =>
                               actualizarCampoPersona(p.colaboradorId, "marcajeInvertido", e.target.checked)
                             }
-                          />
-                        </td>
-                        <td>
-                          <input
-                            type="checkbox"
-                            checked={draft.activo}
-                            onChange={(e) => actualizarCampoPersona(p.colaboradorId, "activo", e.target.checked)}
                           />
                         </td>
                         <td>

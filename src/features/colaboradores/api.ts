@@ -60,17 +60,51 @@ export async function obtenerTodosLosColaboradores(): Promise<ColaboradorConSald
 }
 
 export type OpcionSimple = { id: string; nombre: string };
+export type OpcionTipoPersonal = OpcionSimple & { prefijoCodigo: string | null };
 
-export async function obtenerOpcionesEdicion(): Promise<{ tipos: OpcionSimple[]; areas: OpcionSimple[] }> {
+export async function obtenerOpcionesEdicion(): Promise<{
+  tipos: OpcionTipoPersonal[];
+  areas: OpcionSimple[];
+}> {
   const [tiposRes, areasRes] = await Promise.all([
-    supabase.from("tipos_personal").select("id, nombre").eq("activo", true).order("nombre"),
+    supabase.from("tipos_personal").select("id, nombre, prefijo_codigo").eq("activo", true).order("nombre"),
     supabase.from("areas").select("id, nombre").eq("activo", true).order("nombre"),
   ]);
 
   if (tiposRes.error) throw tiposRes.error;
   if (areasRes.error) throw areasRes.error;
 
-  return { tipos: tiposRes.data ?? [], areas: areasRes.data ?? [] };
+  const tipos = (tiposRes.data ?? []).map((t) => ({
+    id: t.id,
+    nombre: t.nombre,
+    prefijoCodigo: t.prefijo_codigo,
+  }));
+
+  return { tipos, areas: areasRes.data ?? [] };
+}
+
+/**
+ * Siguiente código disponible para un prefijo de tipo de personal (p. ej.
+ * "AD" -> "AD125" si el mayor existente es AD124). Calcula el máximo en JS
+ * en vez de ordenar por texto en la base de datos porque "AD999" > "AD1000"
+ * alfabéticamente aunque sea menor numéricamente.
+ */
+export async function obtenerSiguienteCodigo(prefijoCodigo: string): Promise<string> {
+  const prefijo = prefijoCodigo.trim().toUpperCase();
+
+  const { data, error } = await supabase.from("colaboradores").select("codigo").ilike("codigo", `${prefijo}%`);
+  if (error) throw error;
+
+  let maxNumero = 0;
+  for (const fila of data ?? []) {
+    const coincidencia = new RegExp(`^${prefijo}(\\d+)$`).exec(fila.codigo);
+    if (coincidencia) {
+      maxNumero = Math.max(maxNumero, Number(coincidencia[1]));
+    }
+  }
+
+  const siguiente = maxNumero + 1;
+  return `${prefijo}${String(siguiente).padStart(3, "0")}`;
 }
 
 export async function actualizarColaborador(
