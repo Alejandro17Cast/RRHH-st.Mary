@@ -219,4 +219,12 @@ button:disabled {
     flex-direction: column;
     align-items: flex-start;
   }
+
+  /* Botones más cómodos de tocar con el dedo. */
+  .cuenta__boton-principal,
+  .cuenta__boton-secundario {
+    padding: 0.85rem 1.3rem;
+    width: 100%;
+    text-align: center;
+  }
 }

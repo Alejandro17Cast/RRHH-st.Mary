@@ -1,6 +1,6 @@
 // src/layouts/Sidebar.tsx
 import { useEffect, useState } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { useSession } from "../auth/AuthProvider";
 import "./Sidebar.css";
 
@@ -147,6 +147,8 @@ function leerPreferencia() {
 export function Sidebar() {
   const { colaborador, signOut } = useSession();
   const [colapsado, setColapsado] = useState(leerPreferencia);
+  const [menuMovilAbierto, setMenuMovilAbierto] = useState(false);
+  const location = useLocation();
 
   useEffect(() => {
     try {
@@ -156,76 +158,123 @@ export function Sidebar() {
     }
   }, [colapsado]);
 
+  // Cierra el panel móvil cada vez que se navega a otra pantalla.
+  useEffect(() => {
+    setMenuMovilAbierto(false);
+  }, [location.pathname]);
+
+  // Bloquea el scroll de fondo mientras el panel móvil está abierto.
+  useEffect(() => {
+    document.body.style.overflow = menuMovilAbierto ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [menuMovilAbierto]);
+
   const modulosVisibles = MODULOS.filter(
     (modulo) => colaborador && modulo.roles.includes(colaborador.rol)
   );
 
   return (
-    <aside className={`sidebar ${colapsado ? "sidebar--colapsado" : ""}`}>
-      <div className="sidebar__top">
-        <div className="sidebar__brand">
-          <img src="/logo-stmary.png" alt="St. Mary School" className="sidebar__logo" />
-          {!colapsado && <span className="sidebar__brand-text">Portal RRHH</span>}
-        </div>
-
+    <>
+      <header className="sidebar__barra-movil">
         <button
           type="button"
-          className="sidebar__toggle"
-          onClick={() => setColapsado((valor) => !valor)}
-          aria-label={colapsado ? "Expandir menú" : "Contraer menú"}
+          className="sidebar__hamburguesa"
+          onClick={() => setMenuMovilAbierto(true)}
+          aria-label="Abrir menú"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            {colapsado ? <path d="M9 6l6 6-6 6" /> : <path d="M15 6l-6 6 6 6" />}
+            <path d="M4 7h16M4 12h16M4 17h16" />
           </svg>
         </button>
-      </div>
+        <img src="/logo-stmary.png" alt="St. Mary School" className="sidebar__logo" />
+        <span className="sidebar__brand-text">Portal RRHH</span>
+      </header>
 
-      <nav className="sidebar__nav">
-        {modulosVisibles.map((modulo) => (
-          <NavLink
-            key={modulo.to}
-            to={modulo.to}
-            title={colapsado ? modulo.label : undefined}
-            className={({ isActive }) =>
-              `sidebar__item ${isActive ? "sidebar__item--activo" : ""}`
-            }
+      {menuMovilAbierto && (
+        <div className="sidebar__fondo" onClick={() => setMenuMovilAbierto(false)} aria-hidden="true" />
+      )}
+
+      <aside
+        className={`sidebar ${colapsado ? "sidebar--colapsado" : ""} ${
+          menuMovilAbierto ? "sidebar--movil-abierto" : ""
+        }`}
+      >
+        <div className="sidebar__top">
+          <div className="sidebar__brand">
+            <img src="/logo-stmary.png" alt="St. Mary School" className="sidebar__logo" />
+            <span className="sidebar__brand-text">Portal RRHH</span>
+          </div>
+
+          <button
+            type="button"
+            className="sidebar__toggle"
+            onClick={() => setColapsado((valor) => !valor)}
+            aria-label={colapsado ? "Expandir menú" : "Contraer menú"}
           >
-            {modulo.icon}
-            {!colapsado && <span>{modulo.label}</span>}
-          </NavLink>
-        ))}
-      </nav>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              {colapsado ? <path d="M9 6l6 6-6 6" /> : <path d="M15 6l-6 6 6 6" />}
+            </svg>
+          </button>
 
-            <div className="sidebar__footer">
-        {colaborador?.fotoUrl ? (
-          <img src={colaborador.fotoUrl} alt={colaborador.nombre} className="sidebar__avatar" />
-        ) : (
-          <span className="sidebar__avatar sidebar__avatar--inicial">
-            {colaborador?.nombre?.charAt(0).toUpperCase() ?? "?"}
-          </span>
-        )}
-        {!colapsado && (
-          <div>
+          <button
+            type="button"
+            className="sidebar__cerrar-movil"
+            onClick={() => setMenuMovilAbierto(false)}
+            aria-label="Cerrar menú"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+
+        <nav className="sidebar__nav">
+          {modulosVisibles.map((modulo) => (
+            <NavLink
+              key={modulo.to}
+              to={modulo.to}
+              title={colapsado ? modulo.label : undefined}
+              className={({ isActive }) =>
+                `sidebar__item ${isActive ? "sidebar__item--activo" : ""}`
+              }
+            >
+              {modulo.icon}
+              <span>{modulo.label}</span>
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="sidebar__footer">
+          {colaborador?.fotoUrl ? (
+            <img src={colaborador.fotoUrl} alt={colaborador.nombre} className="sidebar__avatar" />
+          ) : (
+            <span className="sidebar__avatar sidebar__avatar--inicial">
+              {colaborador?.nombre?.charAt(0).toUpperCase() ?? "?"}
+            </span>
+          )}
+          <div className="sidebar__usuario-datos">
             <p className="sidebar__usuario-nombre">{colaborador?.nombre}</p>
             <p className="sidebar__usuario-rol">
               {colaborador?.rol ? ROL_LABEL[colaborador.rol] ?? colaborador.rol : ""}
             </p>
           </div>
-        )}
-        <button
-          type="button"
-          className="sidebar__signout"
-          title={colapsado ? "Cerrar sesión" : undefined}
-          onClick={() => void signOut()}
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-            <path d="M16 17l5-5-5-5" />
-            <path d="M21 12H9" />
-          </svg>
-          {!colapsado && <span>Cerrar sesión</span>}
-        </button>
-      </div>
-    </aside>
+          <button
+            type="button"
+            className="sidebar__signout"
+            title={colapsado ? "Cerrar sesión" : undefined}
+            onClick={() => void signOut()}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <path d="M16 17l5-5-5-5" />
+              <path d="M21 12H9" />
+            </svg>
+            <span>Cerrar sesión</span>
+          </button>
+        </div>
+      </aside>
+    </>
   );
 }

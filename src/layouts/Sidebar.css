@@ -29,6 +29,20 @@
   align-items: center;
 }
 
+.sidebar--colapsado .sidebar__brand-text,
+.sidebar--colapsado .sidebar__item span,
+.sidebar--colapsado .sidebar__usuario-datos,
+.sidebar--colapsado .sidebar__signout span {
+  display: none;
+}
+
+/* Barra fija de arriba y botón ✕ del panel -- solo existen visualmente en móvil. */
+.sidebar__barra-movil,
+.sidebar__cerrar-movil,
+.sidebar__fondo {
+  display: none;
+}
+
 .sidebar__top {
   display: flex;
   align-items: center;
@@ -178,48 +192,138 @@
 }
 
 @media (max-width: 768px) {
-  .sidebar,
-  .sidebar--colapsado {
-    width: auto;
-    margin: 0.75rem;
-    flex-direction: row;
+  /* Barra fija de arriba, siempre visible: logo + botón ☰ que abre el panel. */
+  .sidebar__barra-movil {
+    display: flex;
     align-items: center;
-    padding: 0.75rem;
     gap: 0.75rem;
-    position: static;
-    max-height: none;
-    overflow: visible;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 40;
+    height: 56px;
+    padding: 0 1rem;
+    padding-top: env(safe-area-inset-top, 0px);
+    height: calc(56px + env(safe-area-inset-top, 0px));
+    background: linear-gradient(165deg, #15152c 0%, #292953 55%, #32326b 100%);
+    color: white;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
   }
 
-  .sidebar__brand-text,
-  .sidebar__usuario-nombre,
-  .sidebar__usuario-rol,
-  .sidebar__signout span,
-  .sidebar__toggle {
-    display: none;
+  .sidebar__barra-movil .sidebar__brand-text {
+    display: block;
+    font-weight: 700;
+  }
+
+  .sidebar__hamburguesa {
+    border: none;
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+    width: 40px;
+    height: 40px;
+    border-radius: 0.6rem;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .sidebar__hamburguesa svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  /* Fondo oscuro detrás del panel; tocarlo lo cierra. */
+  .sidebar__fondo {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 45;
+  }
+
+  /* El panel completo (con todo su texto) se desliza desde la izquierda. */
+  .sidebar,
+  .sidebar--colapsado {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 82vw;
+    max-width: 320px;
+    margin: 0;
+    padding: 1.25rem 1rem;
+    padding-top: calc(1.25rem + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+    border-radius: 0;
+    flex-direction: column;
+    align-items: stretch;
+    max-height: none;
+    overscroll-behavior: contain;
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+    z-index: 50;
+  }
+
+  .sidebar--movil-abierto {
+    transform: translateX(0);
+  }
+
+  /* El texto siempre se muestra en el panel móvil, sin importar si en
+     computadora estaba "contraído". */
+  .sidebar--colapsado .sidebar__brand-text,
+  .sidebar--colapsado .sidebar__item span,
+  .sidebar--colapsado .sidebar__usuario-datos,
+  .sidebar--colapsado .sidebar__signout span {
+    display: block;
+  }
+
+  .sidebar--colapsado .sidebar__item {
+    justify-content: flex-start;
+    padding: 0.65rem 0.9rem;
+  }
+
+  .sidebar--colapsado .sidebar__signout {
+    justify-content: flex-start;
+    padding: 0.55rem 0.75rem;
   }
 
   .sidebar__top {
     flex-direction: row;
-    width: auto;
+    width: 100%;
   }
 
-  .sidebar__nav {
-    flex-direction: row;
-    flex: 1;
-    width: auto;
-    min-width: 0;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+  .sidebar__toggle {
+    display: none;
   }
 
-  .sidebar__item {
-    justify-content: center;
+  .sidebar__cerrar-movil {
+    display: grid;
+    place-items: center;
+    border: none;
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+    width: 32px;
+    height: 32px;
+    border-radius: 0.5rem;
+    cursor: pointer;
     flex-shrink: 0;
   }
 
-  .sidebar__item span {
-    display: none;
+  .sidebar__cerrar-movil svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .sidebar__nav {
+    flex-direction: column;
+    width: 100%;
+    overflow-y: auto;
+  }
+
+  .sidebar__item {
+    padding: 0.85rem 0.9rem;
   }
 }
 .sidebar__avatar {

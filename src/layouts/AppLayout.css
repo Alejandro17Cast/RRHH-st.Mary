@@ -13,4 +13,8 @@
   .app-layout {
     flex-direction: column;
   }
-} 
+
+  .app-layout__content {
+    padding-top: calc(56px + env(safe-area-inset-top, 0px) + 1.5rem);
+  }
+}

@@ -534,6 +534,17 @@ button:disabled {
   .reconocimientos__campo textarea {
     font-size: 16px;
   }
+
+  /* Swatches de color e íconos más grandes, más cómodos de tocar con el dedo. */
+  .reconocimientos__color {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .reconocimientos__icono-boton {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
 }
 
 /* ==========================================================================
