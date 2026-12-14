@@ -820,10 +820,12 @@ export function RRHHPage() {
                 <tbody>
                   {solicitudesFiltradas.map((s) => (
                     <tr key={s.id}>
-                      <td>{s.colaboradorNombre}</td>
-                      <td>{s.areaNombre}</td>
-                      <td>{s.tipo === "VACACIONES" ? "Vacaciones" : s.tipo === "SUBSIDIO" ? "Subsidio" : "Permiso"}</td>
-                      <td>
+                      <td data-label="Colaborador">{s.colaboradorNombre}</td>
+                      <td data-label="Área">{s.areaNombre}</td>
+                      <td data-label="Tipo">
+                        {s.tipo === "VACACIONES" ? "Vacaciones" : s.tipo === "SUBSIDIO" ? "Subsidio" : "Permiso"}
+                      </td>
+                      <td data-label="Detalle">
                         {s.tipo === "VACACIONES"
                           ? `${new Date(s.fecha_inicio!).toLocaleDateString("es-NI")} - ${new Date(
                               s.fecha_fin!
@@ -838,12 +840,12 @@ export function RRHHPage() {
                                 s.motivo_permiso === "OTRO" ? s.motivo_otro : MOTIVO_LABEL[s.motivo_permiso ?? ""] ?? s.motivo_permiso
                               }`}
                       </td>
-                      <td>
+                      <td data-label="Estado">
                         <span className={`rrhh__badge rrhh__badge--${s.estado.toLowerCase()}`}>
                           {ESTADO_LABEL[s.estado] ?? s.estado}
                         </span>
                       </td>
-                      <td>
+                      <td data-label="Acciones">
                         <button
                           type="button"
                           className="rrhh__boton-pdf"
@@ -1062,15 +1064,15 @@ export function RRHHPage() {
                 <tbody>
                   {subsidiosRegistrados.map((s) => (
                     <tr key={s.id}>
-                      <td>{s.colaboradorNombre}</td>
-                      <td>{s.areaNombre}</td>
-                      <td>
+                      <td data-label="Colaborador">{s.colaboradorNombre}</td>
+                      <td data-label="Área">{s.areaNombre}</td>
+                      <td data-label="Período">
                         {new Date(s.fecha_inicio!).toLocaleDateString("es-NI")} -{" "}
                         {new Date(s.fecha_fin!).toLocaleDateString("es-NI")}
                       </td>
-                      <td>{diasSubsidio(s.fecha_inicio, s.fecha_fin)}</td>
-                      <td>{s.constancia_recibida ? "Recibida" : "Pendiente"}</td>
-                      <td>
+                      <td data-label="Días">{diasSubsidio(s.fecha_inicio, s.fecha_fin)}</td>
+                      <td data-label="Constancia">{s.constancia_recibida ? "Recibida" : "Pendiente"}</td>
+                      <td data-label="Estado">
                         <span className={`rrhh__badge rrhh__badge--${s.estado.toLowerCase()}`}>
                           {s.estado === "APROBADA"
                             ? estaVigenteSubsidio(s.fecha_fin)
@@ -1079,7 +1081,7 @@ export function RRHHPage() {
                             : ESTADO_LABEL[s.estado]}
                         </span>
                       </td>
-                      <td>
+                      <td data-label="Acciones">
                         {s.estado === "APROBADA" && (
                           <button
                             type="button"
@@ -1278,16 +1280,18 @@ export function RRHHPage() {
                   {colaboradoresFiltrados.map((c) => (
                     <Fragment key={c.id}>
                       <tr className={!c.activo ? "rrhh__fila-inactiva" : ""}>
-                        <td>{c.codigo}</td>
-                        <td>{c.nombre}</td>
-                        <td>{c.cargo ?? "—"}</td>
-                        <td>{c.areaNombre}</td>
-                        <td>{c.tipoPersonalNombre}</td>
-                        <td>{ROL_OPCIONES.find((r) => r.valor === c.rol)?.etiqueta ?? c.rol}</td>
-                        <td>{c.encargadoNombre ?? "—"}</td>
-                        <td className={c.saldo < 0 ? "rrhh__saldo--negativo" : ""}>{formatDias(c.saldo)}</td>
-                        <td>{c.activo ? "Sí" : "No"}</td>
-                        <td>
+                        <td data-label="Código">{c.codigo}</td>
+                        <td data-label="Nombre">{c.nombre}</td>
+                        <td data-label="Cargo">{c.cargo ?? "—"}</td>
+                        <td data-label="Área">{c.areaNombre}</td>
+                        <td data-label="Tipo de personal">{c.tipoPersonalNombre}</td>
+                        <td data-label="Rol">{ROL_OPCIONES.find((r) => r.valor === c.rol)?.etiqueta ?? c.rol}</td>
+                        <td data-label="Responsable">{c.encargadoNombre ?? "—"}</td>
+                        <td data-label="Saldo" className={c.saldo < 0 ? "rrhh__saldo--negativo" : ""}>
+                          {formatDias(c.saldo)}
+                        </td>
+                        <td data-label="Activo">{c.activo ? "Sí" : "No"}</td>
+                        <td data-label="Acciones">
                           <Link to={`/colaboradores/${c.id}`} className="rrhh__boton-editar">
                             Detalle
                           </Link>{" "}
@@ -1495,11 +1499,11 @@ export function RRHHPage() {
                 <tbody>
                   {filasEvaluacion.map((fila) => (
                     <tr key={fila.colaboradorId}>
-                      <td>
+                      <td data-label="Colaborador">
                         {fila.nombre} <span className="rrhh__codigo-pill">{fila.codigo}</span>
                       </td>
-                      <td>{fila.categoriaEvaluacionNombre ?? "Sin asignar"}</td>
-                      <td>
+                      <td data-label="Puesto de evaluación">{fila.categoriaEvaluacionNombre ?? "Sin asignar"}</td>
+                      <td data-label="Autoevaluación">
                         {fila.autoevaluacionId ? (
                           <button
                             type="button"
@@ -1512,7 +1516,7 @@ export function RRHHPage() {
                           "Pendiente"
                         )}
                       </td>
-                      <td>
+                      <td data-label="Evaluación del encargado">
                         {fila.evaluacionEncargadoId ? (
                           <button
                             type="button"
@@ -1527,7 +1531,7 @@ export function RRHHPage() {
                           "Pendiente"
                         )}
                       </td>
-                      <td>
+                      <td data-label="Evaluación de su jefe">
                         {fila.evaluacionJefeId ? (
                           <button
                             type="button"

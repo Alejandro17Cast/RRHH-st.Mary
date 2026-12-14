@@ -647,6 +647,76 @@ button:disabled {
     flex: 1;
     text-align: center;
   }
+
+  /* iOS hace zoom automático al enfocar un campo con font-size < 16px */
+  .rrhh__filtros select,
+  .rrhh__filtros input,
+  .rrhh__rechazo textarea,
+  .rrhh__campo select,
+  .rrhh__campo input,
+  .rrhh__campo textarea {
+    font-size: 16px;
+  }
+
+  /* Todas las tablas: en vez de scroll horizontal, cada fila se muestra
+     como una tarjeta apilada con la etiqueta de cada columna al lado. */
+  .rrhh__tabla thead {
+    display: none;
+  }
+
+  .rrhh__tabla,
+  .rrhh__tabla tbody,
+  .rrhh__tabla tr,
+  .rrhh__tabla td {
+    display: block;
+    width: 100%;
+  }
+
+  .rrhh__tabla {
+    min-width: 0;
+  }
+
+  .rrhh__tabla tbody tr {
+    margin-bottom: 0.75rem;
+    border: 1px solid var(--r-border);
+    border-radius: var(--r-radius-md);
+    padding: 0.75rem 0.9rem;
+  }
+
+  .rrhh__tabla tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .rrhh__tabla tbody td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    border: none;
+    padding: 0.3rem 0;
+    text-align: right;
+  }
+
+  .rrhh__tabla tbody td::before {
+    content: attr(data-label);
+    font-weight: 700;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--r-muted);
+    text-align: left;
+  }
+
+  /* La fila de edición de un colaborador ocupa una sola celda (colSpan) --
+     que esa celda en particular no se vea como una fila de "etiqueta: valor". */
+  .rrhh__tabla tbody td:has(.rrhh__edicion) {
+    display: block;
+    text-align: left;
+  }
+
+  .rrhh__tabla tbody td:has(.rrhh__edicion)::before {
+    content: none;
+  }
 }
 .rrhh__colab-nota {
   margin: -0.5rem 0 1rem;
