@@ -594,14 +594,14 @@ export function ConfiguracionPage() {
               <tbody>
                 {tipos.map((t) => (
                   <tr key={t.id}>
-                    <td>
+                    <td data-label="Nombre">
                       <input
                         type="text"
                         value={t.nombre}
                         onChange={(e) => actualizarCampoTipo(t.id, "nombre", e.target.value)}
                       />
                     </td>
-                    <td>
+                    <td data-label="Días/año">
                       <input
                         type="number"
                         step="0.5"
@@ -609,21 +609,21 @@ export function ConfiguracionPage() {
                         onChange={(e) => actualizarCampoTipo(t.id, "diasPorAnio", Number(e.target.value))}
                       />
                     </td>
-                    <td>
+                    <td data-label="Prefijo código">
                       <input
                         type="text"
                         value={t.prefijoCodigo ?? ""}
                         onChange={(e) => actualizarCampoTipo(t.id, "prefijoCodigo", e.target.value)}
                       />
                     </td>
-                    <td>
+                    <td data-label="Activo">
                       <input
                         type="checkbox"
                         checked={t.activo}
                         onChange={(e) => actualizarCampoTipo(t.id, "activo", e.target.checked)}
                       />
                     </td>
-                    <td>
+                    <td data-label="Acción">
                       <button
                         type="button"
                         className="configuracion__boton-guardar"
@@ -690,14 +690,14 @@ export function ConfiguracionPage() {
               <tbody>
                 {areas.map((a) => (
                   <tr key={a.id}>
-                    <td>
+                    <td data-label="Nombre">
                       <input
                         type="text"
                         value={a.nombre}
                         onChange={(e) => actualizarCampoArea(a.id, "nombre", e.target.value)}
                       />
                     </td>
-                    <td>
+                    <td data-label="Mínimo de personal">
                       <input
                         type="number"
                         value={a.minimoPersonal ?? ""}
@@ -710,14 +710,14 @@ export function ConfiguracionPage() {
                         }
                       />
                     </td>
-                    <td>
+                    <td data-label="Activo">
                       <input
                         type="checkbox"
                         checked={a.activo}
                         onChange={(e) => actualizarCampoArea(a.id, "activo", e.target.checked)}
                       />
                     </td>
-                    <td>
+                    <td data-label="Acción">
                       <button
                         type="button"
                         className="configuracion__boton-guardar"
@@ -769,9 +769,9 @@ export function ConfiguracionPage() {
                 <tbody>
                   {feriados.map((f) => (
                     <tr key={f.id}>
-                      <td>{new Date(f.fecha).toLocaleDateString("es-NI")}</td>
-                      <td>{f.nombre}</td>
-                      <td>
+                      <td data-label="Fecha">{new Date(f.fecha).toLocaleDateString("es-NI")}</td>
+                      <td data-label="Nombre">{f.nombre}</td>
+                      <td data-label="Acción">
                         <button
                           type="button"
                           className="configuracion__boton-eliminar"
@@ -834,36 +834,36 @@ export function ConfiguracionPage() {
                   const draft = edicionHorario[h.areaId] ?? { horaEntrada: "", horaSalida: "", vigenciaDesde: "" };
                   return (
                     <tr key={h.areaId}>
-                      <td>{h.areaNombre}</td>
-                      <td>
+                      <td data-label="Área">{h.areaNombre}</td>
+                      <td data-label="Horario vigente">
                         {h.horaEntrada && h.horaSalida
                           ? `${h.horaEntrada.slice(0, 5)} - ${h.horaSalida.slice(0, 5)} (desde ${formatFecha(
                               h.vigenciaDesde!
                             )})`
                           : "Sin horario definido"}
                       </td>
-                      <td>
+                      <td data-label="Nueva entrada">
                         <input
                           type="time"
                           value={draft.horaEntrada}
                           onChange={(e) => actualizarCampoEdicionHorario(h.areaId, "horaEntrada", e.target.value)}
                         />
                       </td>
-                      <td>
+                      <td data-label="Nueva salida">
                         <input
                           type="time"
                           value={draft.horaSalida}
                           onChange={(e) => actualizarCampoEdicionHorario(h.areaId, "horaSalida", e.target.value)}
                         />
                       </td>
-                      <td>
+                      <td data-label="Vigente desde">
                         <input
                           type="date"
                           value={draft.vigenciaDesde}
                           onChange={(e) => actualizarCampoEdicionHorario(h.areaId, "vigenciaDesde", e.target.value)}
                         />
                       </td>
-                      <td>
+                      <td data-label="Acción">
                         <button
                           type="button"
                           className="configuracion__boton-guardar"
@@ -903,11 +903,11 @@ export function ConfiguracionPage() {
                 <tbody>
                   {cierres.map((c) => (
                     <tr key={c.id}>
-                      <td>{c.areaNombre}</td>
-                      <td>{formatFecha(c.fechaInicio)}</td>
-                      <td>{formatFecha(c.fechaFin)}</td>
-                      <td>{c.motivo ?? "—"}</td>
-                      <td>
+                      <td data-label="Área">{c.areaNombre}</td>
+                      <td data-label="Desde">{formatFecha(c.fechaInicio)}</td>
+                      <td data-label="Hasta">{formatFecha(c.fechaFin)}</td>
+                      <td data-label="Motivo">{c.motivo ?? "—"}</td>
+                      <td data-label="Acción">
                         <button
                           type="button"
                           className="configuracion__boton-eliminar"
@@ -988,17 +988,17 @@ export function ConfiguracionPage() {
                 <tbody>
                   {periodosEvaluacion.map((p) => (
                     <tr key={p.id}>
-                      <td>{p.nombre}</td>
-                      <td>{formatFecha(p.fechaInicio)}</td>
-                      <td>{formatFecha(p.fechaFin)}</td>
-                      <td>
+                      <td data-label="Nombre">{p.nombre}</td>
+                      <td data-label="Desde">{formatFecha(p.fechaInicio)}</td>
+                      <td data-label="Hasta">{formatFecha(p.fechaFin)}</td>
+                      <td data-label="Activo">
                         <input
                           type="checkbox"
                           checked={p.activo}
                           onChange={(e) => actualizarCampoPeriodo(p.id, e.target.checked)}
                         />
                       </td>
-                      <td>
+                      <td data-label="Acción">
                         <button
                           type="button"
                           className="configuracion__boton-guardar"
@@ -1061,21 +1061,21 @@ export function ConfiguracionPage() {
               <tbody>
                 {categoriasEvaluacion.map((c) => (
                   <tr key={c.id}>
-                    <td>
+                    <td data-label="Nombre">
                       <input
                         type="text"
                         value={c.nombre}
                         onChange={(e) => actualizarCampoCategoria(c.id, "nombre", e.target.value)}
                       />
                     </td>
-                    <td>
+                    <td data-label="Activo">
                       <input
                         type="checkbox"
                         checked={c.activo}
                         onChange={(e) => actualizarCampoCategoria(c.id, "activo", e.target.checked)}
                       />
                     </td>
-                    <td>
+                    <td data-label="Acción">
                       <button
                         type="button"
                         className="configuracion__boton-guardar"

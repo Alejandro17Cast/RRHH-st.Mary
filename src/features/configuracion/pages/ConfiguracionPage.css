@@ -288,16 +288,75 @@
     text-align: center;
   }
 
-  .configuracion__tabla th,
-  .configuracion__tabla td {
-    padding: 0.55rem 0.6rem;
-    font-size: 0.8rem;
-  }
-
   /* Objetivos de toque más grandes para dedos, sin tocar el tamaño en escritorio */
   .configuracion__boton-guardar,
   .configuracion__boton-eliminar {
     padding: 0.5rem 0.9rem;
+  }
+
+  /* iOS hace zoom automático al enfocar un campo con font-size < 16px */
+  .configuracion__tabla input[type="text"],
+  .configuracion__tabla input[type="number"],
+  .configuracion__nuevo input,
+  .configuracion__nuevo select {
+    font-size: 16px;
+  }
+
+  /* Todas las tablas (de edición): en vez de scroll horizontal, cada fila
+     se muestra como una tarjeta, con la etiqueta de cada columna arriba de
+     su campo -- no al lado, porque la mayoría de las celdas son inputs que
+     ocupan todo el ancho disponible. */
+  .configuracion__tabla thead {
+    display: none;
+  }
+
+  .configuracion__tabla,
+  .configuracion__tabla tbody,
+  .configuracion__tabla tr,
+  .configuracion__tabla td {
+    display: block;
+    width: 100%;
+  }
+
+  .configuracion__tabla {
+    min-width: 0;
+  }
+
+  .configuracion__tabla tbody tr {
+    margin-bottom: 0.75rem;
+    border: 1px solid var(--c-border);
+    border-radius: var(--c-radius-md);
+    padding: 0.75rem 0.9rem;
+  }
+
+  .configuracion__tabla tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .configuracion__tabla tbody td {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.3rem;
+    border: none;
+    padding: 0.4rem 0;
+    text-align: left;
+  }
+
+  .configuracion__tabla tbody td::before {
+    content: attr(data-label);
+    font-weight: 700;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--c-muted);
+  }
+
+  /* Activo/checkbox: la etiqueta y la casilla en la misma línea, no apiladas. */
+  .configuracion__tabla tbody td:has(input[type="checkbox"]) {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
   }
 }
 
