@@ -51,17 +51,26 @@ type ConfigRow = {
   excluido_de_reporte: boolean;
   solo_salida_valida: boolean;
   marcaje_invertido: boolean;
-  activo: boolean;
-  colaboradores: { nombre: string; codigo: string } | { nombre: string; codigo: string }[] | null;
+  colaboradores:
+    | { nombre: string; codigo: string; activo: boolean }
+    | { nombre: string; codigo: string; activo: boolean }[]
+    | null;
 };
 
+/**
+ * El activo/inactivo de un colaborador se define una sola vez, en
+ * Colaboradores (`colaboradores.activo`) — aquí solo se lee ese valor
+ * (join con `!inner` para poder filtrar por él) en vez de mantener una
+ * bandera de "activo" aparte en `configuracion_asistencia` que podía
+ * quedar desincronizada.
+ */
 async function obtenerConfiguracionActiva() {
   const { data, error } = await supabase
     .from("configuracion_asistencia")
     .select(
-      "colaborador_id, grupo_reporte, hora_entrada_autorizada, excluido_de_reporte, solo_salida_valida, marcaje_invertido, activo, colaboradores(nombre, codigo)"
+      "colaborador_id, grupo_reporte, hora_entrada_autorizada, excluido_de_reporte, solo_salida_valida, marcaje_invertido, colaboradores!inner(nombre, codigo, activo)"
     )
-    .eq("activo", true);
+    .eq("colaboradores.activo", true);
 
   if (error) throw error;
   return (data ?? []) as ConfigRow[];
@@ -449,17 +458,20 @@ export async function eliminarJustificacion(colaboradorId: string, fecha: string
 
 export type ColaboradorParaVinculo = { id: string; nombre: string; codigo: string };
 
-/** Roster del módulo (colaboradores con configuración activa) para la pantalla de vínculos del importador. */
+/** Roster del módulo (colaboradores activos, según Colaboradores) para la pantalla de vínculos del importador. */
 export async function obtenerRosterParaVinculos(): Promise<ColaboradorParaVinculo[]> {
   const { data, error } = await supabase
     .from("configuracion_asistencia")
-    .select("colaborador_id, colaboradores(nombre, codigo)")
-    .eq("activo", true);
+    .select("colaborador_id, colaboradores!inner(nombre, codigo, activo)")
+    .eq("colaboradores.activo", true);
   if (error) throw error;
 
   return (data ?? []).map((c) => {
     const colaborador = unoDeRelacion(
-      c.colaboradores as { nombre: string; codigo: string } | { nombre: string; codigo: string }[] | null
+      c.colaboradores as
+        | { nombre: string; codigo: string; activo: boolean }
+        | { nombre: string; codigo: string; activo: boolean }[]
+        | null
     );
     return { id: c.colaborador_id, nombre: colaborador?.nombre ?? "—", codigo: colaborador?.codigo ?? "—" };
   });
@@ -493,17 +505,20 @@ export type PersonaAsistencia = {
   excluidoDeReporte: boolean;
   soloSalidaValida: boolean;
   marcajeInvertido: boolean;
-  activo: boolean;
 };
 
-/** Todos los colaboradores activos, con su configuración de asistencia si ya la tienen (null en lo demás si no). */
+/**
+ * Todos los colaboradores activos (el activo/inactivo se define en
+ * Colaboradores, no aquí), con su configuración de asistencia si ya la
+ * tienen (valores por defecto en lo demás si no).
+ */
 export async function obtenerPersonasAsistencia(): Promise<PersonaAsistencia[]> {
   const [colaboradoresRes, configRes] = await Promise.all([
     supabase.from("colaboradores").select("id, nombre, codigo").eq("activo", true).order("nombre"),
     supabase
       .from("configuracion_asistencia")
       .select(
-        "colaborador_id, grupo_reporte, hora_entrada_autorizada, excluido_de_reporte, solo_salida_valida, marcaje_invertido, activo"
+        "colaborador_id, grupo_reporte, hora_entrada_autorizada, excluido_de_reporte, solo_salida_valida, marcaje_invertido"
       ),
   ]);
 
@@ -523,7 +538,6 @@ export async function obtenerPersonasAsistencia(): Promise<PersonaAsistencia[]> 
       excluidoDeReporte: config?.excluido_de_reporte ?? false,
       soloSalidaValida: config?.solo_salida_valida ?? false,
       marcajeInvertido: config?.marcaje_invertido ?? false,
-      activo: config?.activo ?? true,
     };
   });
 }
@@ -533,7 +547,7 @@ export async function obtenerPersonasAsistencia(): Promise<PersonaAsistencia[]> 
  * reporte y excepciones). Un colaborador sin fila todavía queda dado de alta
  * la primera vez que se guarda aquí -- por eso el grupo es obligatorio: sin
  * él, el motor de reglas (reglas.ts) no sabe contra qué límite de hora
- * evaluarlo.
+ * evaluarlo. El activo/inactivo no se toca aquí: se hereda de Colaboradores.
  */
 export async function actualizarPersonaAsistencia(
   colaboradorId: string,
@@ -543,7 +557,6 @@ export async function actualizarPersonaAsistencia(
     excluidoDeReporte: boolean;
     soloSalidaValida: boolean;
     marcajeInvertido: boolean;
-    activo: boolean;
   }
 ) {
   const { error } = await supabase.from("configuracion_asistencia").upsert(
@@ -554,7 +567,6 @@ export async function actualizarPersonaAsistencia(
       excluido_de_reporte: cambios.excluidoDeReporte,
       solo_salida_valida: cambios.soloSalidaValida,
       marcaje_invertido: cambios.marcajeInvertido,
-      activo: cambios.activo,
     },
     { onConflict: "colaborador_id" }
   );

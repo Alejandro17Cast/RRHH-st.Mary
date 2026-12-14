@@ -3,10 +3,12 @@ import { Link } from "react-router-dom";
 import {
   obtenerTodosLosColaboradores,
   obtenerOpcionesEdicion,
+  obtenerSiguienteCodigo,
   actualizarColaborador,
   crearColaborador,
   type ColaboradorConSaldo,
   type OpcionSimple,
+  type OpcionTipoPersonal,
   type RolColaborador,
 } from "../api";
 import { exportarColaboradoresAExcel } from "../../rrhh/export";
@@ -59,7 +61,7 @@ function mensajeAmigable(err: unknown, fallback: string): string {
 
 export function ColaboradoresPage() {
   const [colaboradores, setColaboradores] = useState<ColaboradorConSaldo[]>([]);
-  const [opciones, setOpciones] = useState<{ tipos: OpcionSimple[]; areas: OpcionSimple[] }>({
+  const [opciones, setOpciones] = useState<{ tipos: OpcionTipoPersonal[]; areas: OpcionSimple[] }>({
     tipos: [],
     areas: [],
   });
@@ -89,6 +91,24 @@ export function ColaboradoresPage() {
     jefeInmediatoId: "",
   });
   const [creando, setCreando] = useState(false);
+  const [generandoCodigo, setGenerandoCodigo] = useState(false);
+
+  async function handleCambioTipoPersonal(tipoPersonalId: string) {
+    setNuevo((actual) => ({ ...actual, tipoPersonalId }));
+
+    const tipo = opciones.tipos.find((t) => t.id === tipoPersonalId);
+    if (!tipo?.prefijoCodigo) return;
+
+    setGenerandoCodigo(true);
+    try {
+      const codigo = await obtenerSiguienteCodigo(tipo.prefijoCodigo);
+      setNuevo((actual) => (actual.tipoPersonalId === tipoPersonalId ? { ...actual, codigo } : actual));
+    } catch {
+      // Autogenerar el código es solo una ayuda; si falla, RRHH puede escribirlo a mano.
+    } finally {
+      setGenerandoCodigo(false);
+    }
+  }
 
   async function cargarTodo() {
     try {
@@ -315,6 +335,7 @@ export function ColaboradoresPage() {
             <input
               type="text"
               value={nuevo.codigo}
+              placeholder={generandoCodigo ? "Generando…" : ""}
               onChange={(e) => setNuevo({ ...nuevo, codigo: e.target.value })}
             />
           </label>
@@ -330,10 +351,7 @@ export function ColaboradoresPage() {
 
           <label className="colaboradores__campo">
             Tipo de personal
-            <select
-              value={nuevo.tipoPersonalId}
-              onChange={(e) => setNuevo({ ...nuevo, tipoPersonalId: e.target.value })}
-            >
+            <select value={nuevo.tipoPersonalId} onChange={(e) => void handleCambioTipoPersonal(e.target.value)}>
               <option value="">Selecciona</option>
               {opciones.tipos.map((t) => (
                 <option key={t.id} value={t.id}>
