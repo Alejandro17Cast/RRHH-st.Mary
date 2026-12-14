@@ -287,13 +287,17 @@ export function EquipoPage() {
                 <tbody>
                   {equipo.map((m) => (
                     <tr key={m.id}>
-                      <td>{m.codigo}</td>
-                      <td className="equipo__celda-nombre">
-                        <Avatar nombre={m.nombre} fotoUrl={m.fotoUrl} />
-                        {m.nombre}
+                      <td data-label="Código">{m.codigo}</td>
+                      <td data-label="Nombre">
+                        <span className="equipo__celda-nombre">
+                          <Avatar nombre={m.nombre} fotoUrl={m.fotoUrl} />
+                          {m.nombre}
+                        </span>
                       </td>
-                      <td>{m.tipoPersonalNombre}</td>
-                      <td className={m.saldo < 0 ? "equipo__saldo--negativo" : ""}>{formatDias(m.saldo)}</td>
+                      <td data-label="Tipo de personal">{m.tipoPersonalNombre}</td>
+                      <td data-label="Saldo" className={m.saldo < 0 ? "equipo__saldo--negativo" : ""}>
+                        {formatDias(m.saldo)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

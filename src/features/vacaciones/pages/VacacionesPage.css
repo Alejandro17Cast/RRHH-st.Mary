@@ -495,4 +495,53 @@
   .vacaciones__campo textarea {
     font-size: 16px;
   }
+
+  /* Historial de movimientos: en vez de una tabla angosta con scroll
+     horizontal, cada fila se muestra como una tarjeta apilada. */
+  .vacaciones__tabla thead {
+    display: none;
+  }
+
+  .vacaciones__tabla,
+  .vacaciones__tabla tbody,
+  .vacaciones__tabla tr,
+  .vacaciones__tabla td {
+    display: block;
+    width: 100%;
+  }
+
+  .vacaciones__tabla {
+    min-width: 0;
+  }
+
+  .vacaciones__tabla tbody tr {
+    margin-bottom: 0.75rem;
+    border: 1px solid var(--v-border);
+    border-radius: var(--v-radius-md);
+    padding: 0.75rem 0.9rem;
+  }
+
+  .vacaciones__tabla tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .vacaciones__tabla tbody td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.75rem;
+    border: none;
+    padding: 0.3rem 0;
+    text-align: right;
+  }
+
+  .vacaciones__tabla tbody td::before {
+    content: attr(data-label);
+    font-weight: 700;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--v-muted);
+    text-align: left;
+  }
 }

@@ -407,18 +407,18 @@ export function EvaluacionPage() {
                   <tbody>
                     {miEquipo.map((persona) => (
                       <tr key={persona.colaboradorId}>
-                        <td>
+                        <td data-label="Colaborador">
                           {persona.nombre} <span className="evaluacion__codigo-pill">{persona.codigo}</span>
                         </td>
-                        <td>{persona.categoriaEvaluacionNombre ?? "Sin asignar"}</td>
-                        <td>
+                        <td data-label="Puesto de evaluación">{persona.categoriaEvaluacionNombre ?? "Sin asignar"}</td>
+                        <td data-label="Estado">
                           <span
                             className={`evaluacion__badge ${persona.respuestaId ? "evaluacion__badge--completa" : "evaluacion__badge--pendiente"}`}
                           >
                             {persona.respuestaId ? "Completada" : "Pendiente"}
                           </span>
                         </td>
-                        <td>
+                        <td data-label="Acción">
                           {persona.respuestaId ? (
                             <button
                               type="button"

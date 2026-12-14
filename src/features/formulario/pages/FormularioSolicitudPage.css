@@ -513,10 +513,59 @@
     padding: 0.5rem 0.9rem;
   }
 
-  .formulario__tabla th,
+  /* "Mis solicitudes": en vez de una tabla angosta de 5 columnas con scroll
+     horizontal, cada fila se muestra como una tarjeta apilada. */
+  .formulario__tabla thead {
+    display: none;
+  }
+
+  .formulario__tabla,
+  .formulario__tabla tbody,
+  .formulario__tabla tr,
   .formulario__tabla td {
-    padding: 0.6rem 0.75rem;
-    font-size: 0.8rem;
+    display: block;
+    width: 100%;
+  }
+
+  .formulario__tabla {
+    min-width: 0;
+  }
+
+  .formulario__tabla tbody tr {
+    margin-bottom: 0.75rem;
+    border: 1px solid var(--f-border);
+    border-radius: var(--f-radius-md);
+    padding: 0.75rem 0.9rem;
+  }
+
+  .formulario__tabla tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .formulario__tabla tbody td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    border: none;
+    padding: 0.35rem 0;
+    text-align: right;
+  }
+
+  .formulario__tabla tbody td::before {
+    content: attr(data-label);
+    font-weight: 700;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--f-muted);
+    text-align: left;
+  }
+
+  .formulario__tabla tbody td.formulario__acciones {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
   }
 }
 

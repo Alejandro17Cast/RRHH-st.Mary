@@ -110,13 +110,13 @@ export function VacacionesPage() {
                 <tbody>
                   {movimientos.map((m) => (
                     <tr key={m.id}>
-                      <td>{new Date(m.fecha).toLocaleDateString("es-NI")}</td>
-                      <td>{TIPO_LABEL[m.tipo]}</td>
-                      <td className={m.cantidad < 0 ? "vacaciones__cantidad--negativa" : ""}>
+                      <td data-label="Fecha">{new Date(m.fecha).toLocaleDateString("es-NI")}</td>
+                      <td data-label="Tipo">{TIPO_LABEL[m.tipo]}</td>
+                      <td data-label="Días" className={m.cantidad < 0 ? "vacaciones__cantidad--negativa" : ""}>
                         {m.cantidad > 0 ? "+" : ""}
                         {formatDias(m.cantidad)}
                       </td>
-                      <td>{m.descripcion ?? "—"}</td>
+                      <td data-label="Detalle">{m.descripcion ?? "—"}</td>
                     </tr>
                   ))}
                 </tbody>

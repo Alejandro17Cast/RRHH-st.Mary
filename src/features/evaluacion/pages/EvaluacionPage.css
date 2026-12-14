@@ -534,7 +534,7 @@
 
 .evaluacion__comentario textarea {
   font-family: inherit;
-  font-size: 0.88rem;
+  font-size: 16px; /* evita el zoom automático de iOS al enfocar */
   font-weight: 500;
   color: var(--ev-text);
   padding: 0.75rem 0.9rem;
@@ -577,4 +577,77 @@
 .evaluacion__acciones {
   display: flex;
   gap: 0.7rem;
+}
+
+@media (max-width: 575.98px) {
+  .evaluacion__encabezado {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .evaluacion__banner-periodo {
+    flex-wrap: wrap;
+  }
+
+  .evaluacion__acciones {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .evaluacion__boton,
+  .evaluacion__boton-secundario {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+
+  /* "Mi equipo — evaluaciones pendientes": en vez de una tabla angosta con
+     scroll horizontal, cada fila se muestra como una tarjeta apilada. */
+  .evaluacion__tabla thead {
+    display: none;
+  }
+
+  .evaluacion__tabla,
+  .evaluacion__tabla tbody,
+  .evaluacion__tabla tr,
+  .evaluacion__tabla td {
+    display: block;
+    width: 100%;
+  }
+
+  .evaluacion__tabla {
+    min-width: 0;
+  }
+
+  .evaluacion__tabla tbody tr {
+    margin-bottom: 0.75rem;
+    border: 1px solid var(--ev-border);
+    border-radius: var(--ev-radius-md);
+    padding: 0.75rem 0.9rem;
+  }
+
+  .evaluacion__tabla tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .evaluacion__tabla tbody td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    border: none;
+    padding: 0.3rem 0;
+    text-align: right;
+  }
+
+  .evaluacion__tabla tbody td::before {
+    content: attr(data-label);
+    font-weight: 700;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ev-muted);
+    text-align: left;
+  }
 }

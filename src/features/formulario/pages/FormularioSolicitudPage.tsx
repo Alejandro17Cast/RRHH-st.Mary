@@ -436,15 +436,17 @@ export function FormularioSolicitudPage() {
               <tbody>
                 {solicitudes.map((s) => (
                   <tr key={s.id}>
-                    <td>{s.tipo === "VACACIONES" ? "Vacaciones" : s.tipo === "SUBSIDIO" ? "Subsidio" : "Permiso"}</td>
-                    <td>
+                    <td data-label="Tipo">
+                      {s.tipo === "VACACIONES" ? "Vacaciones" : s.tipo === "SUBSIDIO" ? "Subsidio" : "Permiso"}
+                    </td>
+                    <td data-label="Fecha(s)">
                       {s.tipo === "VACACIONES" || s.tipo === "SUBSIDIO"
                         ? `${new Date(s.fecha_inicio!).toLocaleDateString("es-NI")} - ${new Date(
                             s.fecha_fin!
                           ).toLocaleDateString("es-NI")}`
                         : new Date(s.fecha_permiso!).toLocaleDateString("es-NI")}
                     </td>
-                    <td>
+                    <td data-label="Detalle">
                       {s.tipo === "VACACIONES"
                         ? `${formatDias(s.dias_solicitados ?? 0)} días`
                         : s.tipo === "SUBSIDIO"
@@ -455,12 +457,12 @@ export function FormularioSolicitudPage() {
                               s.motivo_permiso === "OTRO" ? s.motivo_otro : MOTIVO_LABEL[s.motivo_permiso!]
                             }`}
                     </td>
-                    <td>
+                    <td data-label="Estado">
                       <span className={`formulario__badge formulario__badge--${s.estado.toLowerCase()}`}>
                         {ESTADO_LABEL[s.estado]}
                       </span>
                     </td>
-                    <td className="formulario__acciones">
+                    <td data-label="Acciones" className="formulario__acciones">
                       {/* Un subsidio lo corrige o cancela RRHH, no el propio colaborador. */}
                       {s.tipo !== "SUBSIDIO" && ESTADOS_CANCELABLES.includes(s.estado) && (
                         <button
