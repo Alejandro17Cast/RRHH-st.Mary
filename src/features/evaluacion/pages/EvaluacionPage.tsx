@@ -67,22 +67,46 @@ function FormularioRespuesta({
     onEnviar(respuestas, comentario);
   }
 
+  const progreso = todasLasPreguntas.length > 0 ? (todasLasPreguntas.length - faltan.length) / todasLasPreguntas.length : 0;
+
   return (
     <div className="evaluacion__formulario">
-      <h2>{formulario.titulo}</h2>
-      <p className="evaluacion__evaluado">Evaluando a: {evaluadoNombre}</p>
+      <div className="evaluacion__encabezado">
+        <div>
+          <h2>{formulario.titulo}</h2>
+          <p className="evaluacion__subtitulo">{todasLasPreguntas.length} preguntas en {formulario.secciones.length} secciones</p>
+        </div>
+        <span className="evaluacion__progreso-pill">
+          {todasLasPreguntas.length - faltan.length} / {todasLasPreguntas.length} respondidas
+        </span>
+      </div>
+
+      <div className="evaluacion__barra-progreso">
+        <div className="evaluacion__barra-progreso-relleno" style={{ width: `${Math.round(progreso * 100)}%` }} />
+      </div>
+
+      <div className="evaluacion__perfil">
+        <div>
+          <span className="evaluacion__perfil-etiqueta">Evaluando a</span>
+          <span className="evaluacion__perfil-valor">{evaluadoNombre}</span>
+        </div>
+      </div>
+
       {formulario.introduccion && <p className="evaluacion__introduccion">{formulario.introduccion}</p>}
 
-      {formulario.secciones.map((seccion) => (
+      {formulario.secciones.map((seccion, indice) => (
         <fieldset className="evaluacion__seccion" key={seccion.id}>
-          <legend>{seccion.nombre}</legend>
+          <legend>
+            <span className="evaluacion__seccion-numero">{indice + 1}</span>
+            {seccion.nombre}
+          </legend>
           {seccion.preguntas.map((pregunta) => (
             <div className="evaluacion__pregunta" key={pregunta.id}>
               <p>{pregunta.texto}</p>
               <div className="evaluacion__opciones">
                 {pregunta.tipoRespuesta === "SI_NO" ? (
                   <>
-                    <label>
+                    <label className="evaluacion__opcion evaluacion__opcion--sino">
                       <input
                         type="radio"
                         name={pregunta.id}
@@ -91,7 +115,7 @@ function FormularioRespuesta({
                       />
                       Sí
                     </label>
-                    <label>
+                    <label className="evaluacion__opcion evaluacion__opcion--sino">
                       <input
                         type="radio"
                         name={pregunta.id}
@@ -103,7 +127,7 @@ function FormularioRespuesta({
                   </>
                 ) : (
                   formulario.escala.map((opcion) => (
-                    <label key={opcion.valor}>
+                    <label className="evaluacion__opcion" key={opcion.valor}>
                       <input
                         type="radio"
                         name={pregunta.id}
@@ -122,7 +146,12 @@ function FormularioRespuesta({
 
       <label className="evaluacion__comentario">
         Comentarios
-        <textarea value={comentario} onChange={(e) => setComentario(e.target.value)} rows={3} />
+        <textarea
+          value={comentario}
+          onChange={(e) => setComentario(e.target.value)}
+          rows={3}
+          placeholder="Oportunidades de mejora, logros destacados, o cualquier observación que quieras compartir…"
+        />
       </label>
 
       {faltan.length > 0 && (
@@ -271,17 +300,30 @@ export function EvaluacionPage() {
 
       {vista.tipo === "resumen" && periodo && (
         <>
-          <p className="evaluacion__periodo">
-            Periodo abierto: <strong>{periodo.nombre}</strong> (
-            {new Date(`${periodo.fechaInicio}T00:00:00`).toLocaleDateString("es-NI")} al{" "}
-            {new Date(`${periodo.fechaFin}T00:00:00`).toLocaleDateString("es-NI")})
-          </p>
+          <div className="evaluacion__banner-periodo">
+            <span className="evaluacion__banner-icono">✓</span>
+            <div>
+              <span className="evaluacion__banner-etiqueta">Periodo abierto</span>
+              <strong>{periodo.nombre}</strong>
+              <span className="evaluacion__banner-fechas">
+                {new Date(`${periodo.fechaInicio}T00:00:00`).toLocaleDateString("es-NI")} al{" "}
+                {new Date(`${periodo.fechaFin}T00:00:00`).toLocaleDateString("es-NI")}
+              </span>
+            </div>
+          </div>
 
           <section className="evaluacion__seccion-pagina">
             <h2>Mis evaluaciones</h2>
             <div className="evaluacion__tarjetas">
-              <div className="evaluacion__tarjeta">
-                <h3>{MODO_LABEL.AUTOEVALUACION}</h3>
+              <div className={`evaluacion__tarjeta ${misEnvios?.AUTOEVALUACION ? "evaluacion__tarjeta--completa" : ""}`}>
+                <div className="evaluacion__tarjeta-encabezado">
+                  <h3>{MODO_LABEL.AUTOEVALUACION}</h3>
+                  <span
+                    className={`evaluacion__badge ${misEnvios?.AUTOEVALUACION ? "evaluacion__badge--completa" : "evaluacion__badge--pendiente"}`}
+                  >
+                    {misEnvios?.AUTOEVALUACION ? "Completada" : "Pendiente"}
+                  </span>
+                </div>
                 {misEnvios?.AUTOEVALUACION ? (
                   <button
                     type="button"
@@ -309,8 +351,15 @@ export function EvaluacionPage() {
               </div>
 
               {miContexto?.jefeInmediatoId && (
-                <div className="evaluacion__tarjeta">
-                  <h3>{MODO_LABEL.EVALUACION_JEFE}</h3>
+                <div className={`evaluacion__tarjeta ${misEnvios?.EVALUACION_JEFE ? "evaluacion__tarjeta--completa" : ""}`}>
+                  <div className="evaluacion__tarjeta-encabezado">
+                    <h3>{MODO_LABEL.EVALUACION_JEFE}</h3>
+                    <span
+                      className={`evaluacion__badge ${misEnvios?.EVALUACION_JEFE ? "evaluacion__badge--completa" : "evaluacion__badge--pendiente"}`}
+                    >
+                      {misEnvios?.EVALUACION_JEFE ? "Completada" : "Pendiente"}
+                    </span>
+                  </div>
                   <p className="evaluacion__subtexto">Sobre: {miContexto.jefeInmediatoNombre ?? "—"}</p>
                   {misEnvios?.EVALUACION_JEFE ? (
                     <button
@@ -356,7 +405,13 @@ export function EvaluacionPage() {
                           {persona.nombre} <span className="evaluacion__codigo-pill">{persona.codigo}</span>
                         </td>
                         <td>{persona.categoriaEvaluacionNombre ?? "Sin asignar"}</td>
-                        <td>{persona.respuestaId ? "Completada" : "Pendiente"}</td>
+                        <td>
+                          <span
+                            className={`evaluacion__badge ${persona.respuestaId ? "evaluacion__badge--completa" : "evaluacion__badge--pendiente"}`}
+                          >
+                            {persona.respuestaId ? "Completada" : "Pendiente"}
+                          </span>
+                        </td>
                         <td>
                           {persona.respuestaId ? (
                             <button

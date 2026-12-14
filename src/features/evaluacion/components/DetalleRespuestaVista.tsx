@@ -11,19 +11,36 @@ export function DetalleRespuestaVista({ titulo, detalle }: { titulo: string; det
 
   return (
     <div className="evaluacion__formulario">
-      <h2>{titulo}</h2>
-      <p className="evaluacion__evaluado">
-        {detalle.evaluadorNombre} evaluó a {detalle.evaluadoNombre} — {new Date(detalle.enviadoEn).toLocaleString("es-NI")}
-      </p>
-      {cantidadEscala > 0 && (
-        <p className="evaluacion__puntaje">
-          Puntaje: {suma} · Promedio: {promedio.toFixed(2)} / 4
-        </p>
-      )}
+      <div className="evaluacion__encabezado">
+        <h2>{titulo}</h2>
+        {cantidadEscala > 0 && (
+          <span className="evaluacion__progreso-pill">
+            Puntaje {suma} · Promedio {promedio.toFixed(2)} / 4
+          </span>
+        )}
+      </div>
 
-      {detalle.formulario.secciones.map((seccion) => (
+      <div className="evaluacion__perfil">
+        <div>
+          <span className="evaluacion__perfil-etiqueta">Evaluador</span>
+          <span className="evaluacion__perfil-valor">{detalle.evaluadorNombre}</span>
+        </div>
+        <div>
+          <span className="evaluacion__perfil-etiqueta">Evaluado</span>
+          <span className="evaluacion__perfil-valor">{detalle.evaluadoNombre}</span>
+        </div>
+        <div>
+          <span className="evaluacion__perfil-etiqueta">Enviado</span>
+          <span className="evaluacion__perfil-valor">{new Date(detalle.enviadoEn).toLocaleString("es-NI")}</span>
+        </div>
+      </div>
+
+      {detalle.formulario.secciones.map((seccion, indice) => (
         <fieldset className="evaluacion__seccion" key={seccion.id}>
-          <legend>{seccion.nombre}</legend>
+          <legend>
+            <span className="evaluacion__seccion-numero">{indice + 1}</span>
+            {seccion.nombre}
+          </legend>
           {seccion.preguntas.map((pregunta) => {
             const valor = detalle.valores[pregunta.id];
             return (
