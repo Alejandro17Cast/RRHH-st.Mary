@@ -11,10 +11,15 @@ import {
   crearSolicitudSubsidio,
   diasSubsidio,
   estaVigenteSubsidio,
+  obtenerRevisionEvaluaciones,
   type PanelGeneral,
   type SolicitudParaRRHH,
   type SolicitudCompleta,
+  type FilaRevisionEvaluacion,
 } from "../api";
+import { obtenerPeriodosEvaluacion, type PeriodoEvaluacion } from "../../configuracion/api";
+import { obtenerDetalleRespuesta, type DetalleRespuesta } from "../../evaluacion/api";
+import { DetalleRespuestaVista } from "../../evaluacion/components/DetalleRespuestaVista";
 import { cancelarSolicitud } from "../../formulario/api";
 import {
   obtenerTodosLosColaboradores,
@@ -72,7 +77,7 @@ const ROL_OPCIONES: { valor: RolColaborador; etiqueta: string }[] = [
   { valor: "RRHH", etiqueta: "Encargado de RRHH" },
 ];
 
-type Tab = "resumen" | "aprobacion" | "solicitudes" | "ajuste" | "subsidios" | "colaboradores";
+type Tab = "resumen" | "aprobacion" | "solicitudes" | "ajuste" | "subsidios" | "colaboradores" | "evaluaciones";
 type OrdenColaboradores = "nombre" | "saldo";
 type AjusteModo = "colaborador" | "area" | "areas";
 
@@ -85,6 +90,7 @@ type FormularioEdicion = {
   rol: RolColaborador;
   jefeInmediatoId: string;
   activo: boolean;
+  categoriaEvaluacionId: string;
 };
 
 function extraerMensaje(err: unknown, fallback: string): string {
@@ -114,9 +120,14 @@ export function RRHHPage() {
 
   const [panel, setPanel] = useState<PanelGeneral | null>(null);
   const [colaboradores, setColaboradores] = useState<ColaboradorConSaldo[]>([]);
-  const [opciones, setOpciones] = useState<{ tipos: OpcionTipoPersonal[]; areas: OpcionSimple[] }>({
+  const [opciones, setOpciones] = useState<{
+    tipos: OpcionTipoPersonal[];
+    areas: OpcionSimple[];
+    categoriasEvaluacion: OpcionSimple[];
+  }>({
     tipos: [],
     areas: [],
+    categoriasEvaluacion: [],
   });
   const [pendientesFinal, setPendientesFinal] = useState<SolicitudParaRRHH[]>([]);
   const [todasSolicitudes, setTodasSolicitudes] = useState<SolicitudCompleta[]>([]);
@@ -173,6 +184,17 @@ export function RRHHPage() {
   const [creando, setCreando] = useState(false);
   const [generandoCodigo, setGenerandoCodigo] = useState(false);
 
+  // --- Pestaña Evaluaciones ---
+  const [periodosEvaluacion, setPeriodosEvaluacion] = useState<PeriodoEvaluacion[]>([]);
+  const [periodoEvaluacionId, setPeriodoEvaluacionId] = useState("");
+  const [areaEvaluacionId, setAreaEvaluacionId] = useState("");
+  const [filasEvaluacion, setFilasEvaluacion] = useState<FilaRevisionEvaluacion[]>([]);
+  const [cargandoEvaluaciones, setCargandoEvaluaciones] = useState(false);
+  const [errorEvaluaciones, setErrorEvaluaciones] = useState("");
+  const [detalleEvaluacion, setDetalleEvaluacion] = useState<{ titulo: string; detalle: DetalleRespuesta } | null>(
+    null
+  );
+
   async function handleCambioTipoPersonal(tipoPersonalId: string) {
     setNuevo((actual) => ({ ...actual, tipoPersonalId }));
 
@@ -192,20 +214,24 @@ export function RRHHPage() {
 
   async function cargarTodo() {
     try {
-      const [miPanel, misColaboradores, misOpciones, misPendientesFinal, misSolicitudes, miConfig] = await Promise.all([
-        obtenerPanelGeneral(),
-        obtenerTodosLosColaboradores(),
-        obtenerOpcionesEdicion(),
-        obtenerSolicitudesParaRRHH(),
-        obtenerTodasLasSolicitudes(),
-        obtenerConfiguracionGeneral(),
-      ]);
+      const [miPanel, misColaboradores, misOpciones, misPendientesFinal, misSolicitudes, miConfig, misPeriodos] =
+        await Promise.all([
+          obtenerPanelGeneral(),
+          obtenerTodosLosColaboradores(),
+          obtenerOpcionesEdicion(),
+          obtenerSolicitudesParaRRHH(),
+          obtenerTodasLasSolicitudes(),
+          obtenerConfiguracionGeneral(),
+          obtenerPeriodosEvaluacion(),
+        ]);
       setPanel(miPanel);
       setColaboradores(misColaboradores);
       setOpciones(misOpciones);
       setPendientesFinal(misPendientesFinal);
       setTodasSolicitudes(misSolicitudes);
       setDiasEscalamiento(miConfig.diasEscalamiento);
+      setPeriodosEvaluacion(misPeriodos);
+      setPeriodoEvaluacionId((actual) => actual || misPeriodos[0]?.id || "");
     } catch (err) {
       console.error("Error cargando panel de RRHH:", err);
       setError("No se pudo cargar la información.");
@@ -217,6 +243,26 @@ export function RRHHPage() {
   useEffect(() => {
     void cargarTodo();
   }, []);
+
+  useEffect(() => {
+    if (!periodoEvaluacionId) return;
+    setCargandoEvaluaciones(true);
+    setErrorEvaluaciones("");
+    obtenerRevisionEvaluaciones(periodoEvaluacionId, areaEvaluacionId)
+      .then(setFilasEvaluacion)
+      .catch((err) => setErrorEvaluaciones(extraerMensaje(err, "No se pudo cargar la revisión de evaluaciones.")))
+      .finally(() => setCargandoEvaluaciones(false));
+  }, [periodoEvaluacionId, areaEvaluacionId]);
+
+  async function abrirDetalleEvaluacion(titulo: string, respuestaId: string) {
+    setErrorEvaluaciones("");
+    try {
+      const detalle = await obtenerDetalleRespuesta(respuestaId);
+      setDetalleEvaluacion({ titulo, detalle });
+    } catch (err) {
+      setErrorEvaluaciones(extraerMensaje(err, "No se pudo cargar la respuesta."));
+    }
+  }
 
   async function handleAprobar(id: string, colaboradorId: string) {
     if (colaboradorId === miId) {
@@ -435,6 +481,7 @@ export function RRHHPage() {
       rol: c.rol,
       jefeInmediatoId: c.jefeInmediatoId ?? "",
       activo: c.activo,
+      categoriaEvaluacionId: c.categoriaEvaluacionId ?? "",
     });
   }
 
@@ -586,6 +633,16 @@ export function RRHHPage() {
           onClick={() => setTab("colaboradores")}
         >
           Colaboradores
+        </button>
+        <button
+          type="button"
+          role="tab"
+          data-icon="✓"
+          aria-selected={tab === "evaluaciones"}
+          className={`rrhh__tab ${tab === "evaluaciones" ? "rrhh__tab--activa" : ""}`}
+          onClick={() => setTab("evaluaciones")}
+        >
+          Evaluaciones
         </button>
       </nav>
 
@@ -1286,6 +1343,22 @@ export function RRHHPage() {
                                 </select>
                               </label>
                               <label className="rrhh__campo">
+                                Puesto de evaluación
+                                <select
+                                  value={editForm.categoriaEvaluacionId}
+                                  onChange={(e) =>
+                                    setEditForm({ ...editForm, categoriaEvaluacionId: e.target.value })
+                                  }
+                                >
+                                  <option value="">Sin asignar</option>
+                                  {opciones.categoriasEvaluacion.map((cat) => (
+                                    <option key={cat.id} value={cat.id}>
+                                      {cat.nombre}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                              <label className="rrhh__campo">
                                 Área
                                 <select
                                   value={editForm.areaId}
@@ -1357,6 +1430,125 @@ export function RRHHPage() {
             </div>
           </section>
         </>
+      )}
+
+      {tab === "evaluaciones" && (
+        <section className="rrhh__seccion">
+          <h2>Evaluaciones de desempeño</h2>
+
+          {errorEvaluaciones && (
+            <p role="alert" className="rrhh__error">
+              {errorEvaluaciones}
+            </p>
+          )}
+
+          <div className="rrhh__filtros">
+            <label className="rrhh__campo">
+              Periodo
+              <select value={periodoEvaluacionId} onChange={(e) => setPeriodoEvaluacionId(e.target.value)}>
+                {periodosEvaluacion.length === 0 && <option value="">Sin periodos registrados</option>}
+                {periodosEvaluacion.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nombre}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="rrhh__campo">
+              Área
+              <select value={areaEvaluacionId} onChange={(e) => setAreaEvaluacionId(e.target.value)}>
+                <option value="">Todas las áreas</option>
+                {opciones.areas.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.nombre}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {detalleEvaluacion ? (
+            <>
+              <button type="button" className="rrhh__boton-enlace" onClick={() => setDetalleEvaluacion(null)}>
+                ← Volver a la lista
+              </button>
+              <DetalleRespuestaVista titulo={detalleEvaluacion.titulo} detalle={detalleEvaluacion.detalle} />
+            </>
+          ) : cargandoEvaluaciones ? (
+            <p role="status">Cargando…</p>
+          ) : !periodoEvaluacionId ? (
+            <p className="rrhh__vacio">Todavía no hay ningún periodo de evaluación creado en Configuración.</p>
+          ) : filasEvaluacion.length === 0 ? (
+            <p className="rrhh__vacio">No hay colaboradores activos para esta área.</p>
+          ) : (
+            <div className="rrhh__tabla-wrap">
+              <table className="rrhh__tabla">
+                <thead>
+                  <tr>
+                    <th>Colaborador</th>
+                    <th>Puesto de evaluación</th>
+                    <th>Autoevaluación</th>
+                    <th>Evaluación del encargado</th>
+                    <th>Evaluación de su jefe</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filasEvaluacion.map((fila) => (
+                    <tr key={fila.colaboradorId}>
+                      <td>
+                        {fila.nombre} <span className="rrhh__codigo-pill">{fila.codigo}</span>
+                      </td>
+                      <td>{fila.categoriaEvaluacionNombre ?? "Sin asignar"}</td>
+                      <td>
+                        {fila.autoevaluacionId ? (
+                          <button
+                            type="button"
+                            className="rrhh__boton-enlace"
+                            onClick={() => void abrirDetalleEvaluacion("Autoevaluación", fila.autoevaluacionId!)}
+                          >
+                            Ver
+                          </button>
+                        ) : (
+                          "Pendiente"
+                        )}
+                      </td>
+                      <td>
+                        {fila.evaluacionEncargadoId ? (
+                          <button
+                            type="button"
+                            className="rrhh__boton-enlace"
+                            onClick={() =>
+                              void abrirDetalleEvaluacion("Evaluación del encargado", fila.evaluacionEncargadoId!)
+                            }
+                          >
+                            Ver
+                          </button>
+                        ) : (
+                          "Pendiente"
+                        )}
+                      </td>
+                      <td>
+                        {fila.evaluacionJefeId ? (
+                          <button
+                            type="button"
+                            className="rrhh__boton-enlace"
+                            onClick={() =>
+                              void abrirDetalleEvaluacion("Evaluación de su responsable inmediato", fila.evaluacionJefeId!)
+                            }
+                          >
+                            Ver
+                          </button>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       )}
     </main>
   );

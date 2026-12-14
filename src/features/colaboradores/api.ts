@@ -16,6 +16,8 @@ export type ColaboradorConSaldo = {
   areaNombre: string;
   jefeInmediatoId: string | null;
   encargadoNombre: string | null;
+  categoriaEvaluacionId: string | null;
+  categoriaEvaluacionNombre: string | null;
   saldo: number;
 };
 
@@ -23,7 +25,7 @@ export async function obtenerTodosLosColaboradores(): Promise<ColaboradorConSald
   const { data, error } = await supabase
     .from("colaboradores")
     .select(
-      "id, codigo, nombre, cargo, rol, activo, tipo_personal_id, area_id, jefe_inmediato_id, tipos_personal(nombre), areas(nombre), jefe:jefe_inmediato_id(nombre)"
+      "id, codigo, nombre, cargo, rol, activo, tipo_personal_id, area_id, jefe_inmediato_id, categoria_evaluacion_id, tipos_personal(nombre), areas(nombre), jefe:jefe_inmediato_id(nombre), categorias_evaluacion(nombre)"
     )
     .order("nombre");
 
@@ -55,6 +57,9 @@ export async function obtenerTodosLosColaboradores(): Promise<ColaboradorConSald
     areaNombre: unoDeRelacion(c.areas as { nombre: string } | { nombre: string }[] | null)?.nombre ?? "—",
     jefeInmediatoId: c.jefe_inmediato_id,
     encargadoNombre: unoDeRelacion(c.jefe as { nombre: string } | { nombre: string }[] | null)?.nombre ?? null,
+    categoriaEvaluacionId: c.categoria_evaluacion_id,
+    categoriaEvaluacionNombre:
+      unoDeRelacion(c.categorias_evaluacion as { nombre: string } | { nombre: string }[] | null)?.nombre ?? null,
     saldo: saldoPorId.get(c.id) ?? 0,
   }));
 }
@@ -65,14 +70,17 @@ export type OpcionTipoPersonal = OpcionSimple & { prefijoCodigo: string | null }
 export async function obtenerOpcionesEdicion(): Promise<{
   tipos: OpcionTipoPersonal[];
   areas: OpcionSimple[];
+  categoriasEvaluacion: OpcionSimple[];
 }> {
-  const [tiposRes, areasRes] = await Promise.all([
+  const [tiposRes, areasRes, categoriasRes] = await Promise.all([
     supabase.from("tipos_personal").select("id, nombre, prefijo_codigo").eq("activo", true).order("nombre"),
     supabase.from("areas").select("id, nombre").eq("activo", true).order("nombre"),
+    supabase.from("categorias_evaluacion").select("id, nombre").eq("activo", true).order("nombre"),
   ]);
 
   if (tiposRes.error) throw tiposRes.error;
   if (areasRes.error) throw areasRes.error;
+  if (categoriasRes.error) throw categoriasRes.error;
 
   const tipos = (tiposRes.data ?? []).map((t) => ({
     id: t.id,
@@ -80,7 +88,7 @@ export async function obtenerOpcionesEdicion(): Promise<{
     prefijoCodigo: t.prefijo_codigo,
   }));
 
-  return { tipos, areas: areasRes.data ?? [] };
+  return { tipos, areas: areasRes.data ?? [], categoriasEvaluacion: categoriasRes.data ?? [] };
 }
 
 /**
@@ -118,6 +126,7 @@ export async function actualizarColaborador(
     rol: RolColaborador;
     jefeInmediatoId: string;
     activo: boolean;
+    categoriaEvaluacionId: string;
   }
 ) {
   const { error } = await supabase
@@ -131,6 +140,7 @@ export async function actualizarColaborador(
       rol: cambios.rol,
       jefe_inmediato_id: cambios.jefeInmediatoId || null,
       activo: cambios.activo,
+      categoria_evaluacion_id: cambios.categoriaEvaluacionId || null,
     })
     .eq("id", id);
   if (error) throw error;

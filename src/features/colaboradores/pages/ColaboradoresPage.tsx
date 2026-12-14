@@ -32,6 +32,7 @@ type FormularioEdicion = {
   rol: RolColaborador;
   jefeInmediatoId: string;
   activo: boolean;
+  categoriaEvaluacionId: string;
 };
 
 const CODIGO_REGEX = /^(AC|AD)\d{3,4}$/;
@@ -61,9 +62,14 @@ function mensajeAmigable(err: unknown, fallback: string): string {
 
 export function ColaboradoresPage() {
   const [colaboradores, setColaboradores] = useState<ColaboradorConSaldo[]>([]);
-  const [opciones, setOpciones] = useState<{ tipos: OpcionTipoPersonal[]; areas: OpcionSimple[] }>({
+  const [opciones, setOpciones] = useState<{
+    tipos: OpcionTipoPersonal[];
+    areas: OpcionSimple[];
+    categoriasEvaluacion: OpcionSimple[];
+  }>({
     tipos: [],
     areas: [],
+    categoriasEvaluacion: [],
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -205,6 +211,7 @@ export function ColaboradoresPage() {
       rol: c.rol,
       jefeInmediatoId: c.jefeInmediatoId ?? "",
       activo: c.activo,
+      categoriaEvaluacionId: c.categoriaEvaluacionId ?? "",
     });
   }
 
@@ -527,6 +534,20 @@ export function ColaboradoresPage() {
                               {opciones.tipos.map((t) => (
                                 <option key={t.id} value={t.id}>
                                   {t.nombre}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className="colaboradores__campo">
+                            Puesto de evaluación
+                            <select
+                              value={editForm.categoriaEvaluacionId}
+                              onChange={(e) => setEditForm({ ...editForm, categoriaEvaluacionId: e.target.value })}
+                            >
+                              <option value="">Sin asignar</option>
+                              {opciones.categoriasEvaluacion.map((cat) => (
+                                <option key={cat.id} value={cat.id}>
+                                  {cat.nombre}
                                 </option>
                               ))}
                             </select>

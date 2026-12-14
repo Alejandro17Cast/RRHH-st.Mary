@@ -88,6 +88,63 @@ export async function crearArea(nombre: string) {
   if (error) throw error;
 }
 
+export type CategoriaEvaluacion = {
+  id: string;
+  nombre: string;
+  activo: boolean;
+};
+
+export async function obtenerCategoriasEvaluacion(): Promise<CategoriaEvaluacion[]> {
+  const { data, error } = await supabase.from("categorias_evaluacion").select("id, nombre, activo").order("nombre");
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function actualizarCategoriaEvaluacion(id: string, cambios: { nombre: string; activo: boolean }) {
+  const { error } = await supabase.from("categorias_evaluacion").update(cambios).eq("id", id);
+  if (error) throw error;
+}
+
+export async function crearCategoriaEvaluacion(nombre: string) {
+  const { error } = await supabase.from("categorias_evaluacion").insert({ nombre });
+  if (error) throw error;
+}
+
+export type PeriodoEvaluacion = {
+  id: string;
+  nombre: string;
+  fechaInicio: string;
+  fechaFin: string;
+  activo: boolean;
+};
+
+export async function obtenerPeriodosEvaluacion(): Promise<PeriodoEvaluacion[]> {
+  const { data, error } = await supabase
+    .from("periodos_evaluacion")
+    .select("id, nombre, fecha_inicio, fecha_fin, activo")
+    .order("fecha_inicio", { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((p) => ({
+    id: p.id,
+    nombre: p.nombre,
+    fechaInicio: p.fecha_inicio,
+    fechaFin: p.fecha_fin,
+    activo: p.activo,
+  }));
+}
+
+export async function actualizarPeriodoEvaluacion(id: string, cambios: { activo: boolean }) {
+  const { error } = await supabase.from("periodos_evaluacion").update(cambios).eq("id", id);
+  if (error) throw error;
+}
+
+export async function crearPeriodoEvaluacion(input: { nombre: string; fechaInicio: string; fechaFin: string }) {
+  const { error } = await supabase
+    .from("periodos_evaluacion")
+    .insert({ nombre: input.nombre, fecha_inicio: input.fechaInicio, fecha_fin: input.fechaFin });
+  if (error) throw error;
+}
+
 export type Feriado = {
   id: string;
   fecha: string;

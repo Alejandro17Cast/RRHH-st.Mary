@@ -467,3 +467,68 @@ export async function obtenerTodasLasSolicitudes(): Promise<SolicitudCompleta[]>
     };
   });
 }
+
+// ---------------------------------------------------------------------------
+// Revisión de evaluaciones de desempeño (pestaña "Evaluaciones" del Panel RRHH)
+// ---------------------------------------------------------------------------
+
+export type FilaRevisionEvaluacion = {
+  colaboradorId: string;
+  nombre: string;
+  codigo: string;
+  areaNombre: string;
+  categoriaEvaluacionNombre: string | null;
+  autoevaluacionId: string | null;
+  evaluacionEncargadoId: string | null;
+  evaluacionJefeId: string | null;
+};
+
+export async function obtenerRevisionEvaluaciones(
+  periodoId: string,
+  areaId: string
+): Promise<FilaRevisionEvaluacion[]> {
+  let consultaColaboradores = supabase
+    .from("colaboradores")
+    .select("id, nombre, codigo, areas(nombre), categorias_evaluacion(nombre)")
+    .eq("activo", true)
+    .order("nombre");
+
+  if (areaId) consultaColaboradores = consultaColaboradores.eq("area_id", areaId);
+
+  const { data: colaboradores, error } = await consultaColaboradores;
+  if (error) throw error;
+  if (!colaboradores || colaboradores.length === 0) return [];
+
+  const ids = colaboradores.map((c) => c.id);
+  const { data: respuestas, error: errorRespuestas } = await supabase
+    .from("respuestas_evaluacion")
+    .select("id, colaborador_evaluado_id, colaborador_evaluador_id, formularios_evaluacion(modo)")
+    .eq("periodo_id", periodoId)
+    .or(`colaborador_evaluado_id.in.(${ids.join(",")}),colaborador_evaluador_id.in.(${ids.join(",")})`);
+  if (errorRespuestas) throw errorRespuestas;
+
+  const autoPorEvaluado = new Map<string, string>();
+  const encargadoPorEvaluado = new Map<string, string>();
+  const jefePorEvaluador = new Map<string, string>();
+
+  for (const r of respuestas ?? []) {
+    const modo = unoDeRelacion(
+      r.formularios_evaluacion as { modo: string } | { modo: string }[] | null
+    )?.modo;
+    if (modo === "AUTOEVALUACION") autoPorEvaluado.set(r.colaborador_evaluado_id, r.id);
+    if (modo === "EVALUACION_ENCARGADO") encargadoPorEvaluado.set(r.colaborador_evaluado_id, r.id);
+    if (modo === "EVALUACION_JEFE") jefePorEvaluador.set(r.colaborador_evaluador_id, r.id);
+  }
+
+  return colaboradores.map((c) => ({
+    colaboradorId: c.id,
+    nombre: c.nombre,
+    codigo: c.codigo,
+    areaNombre: unoDeRelacion(c.areas as { nombre: string } | { nombre: string }[] | null)?.nombre ?? "—",
+    categoriaEvaluacionNombre:
+      unoDeRelacion(c.categorias_evaluacion as { nombre: string } | { nombre: string }[] | null)?.nombre ?? null,
+    autoevaluacionId: autoPorEvaluado.get(c.id) ?? null,
+    evaluacionEncargadoId: encargadoPorEvaluado.get(c.id) ?? null,
+    evaluacionJefeId: jefePorEvaluador.get(c.id) ?? null,
+  }));
+}

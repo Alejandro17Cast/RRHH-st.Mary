@@ -16,6 +16,7 @@ import { ColaboradoresPage } from "./features/colaboradores/pages/ColaboradoresP
 import { ReportesPage } from "./features/reportes/pages/ReportesPage";
 import { MiCuentaPage } from "./features/cuenta/pages/MiCuentaPage";
 import { AsistenciaPage } from "./features/asistencia/pages/AsistenciaPage";
+import { EvaluacionPage } from "./features/evaluacion/pages/EvaluacionPage";
 
 export function AppRouter() {
   return (
@@ -31,6 +32,7 @@ export function AppRouter() {
       >
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/vacaciones" element={<VacacionesPage />} />
+        <Route path="/evaluacion" element={<EvaluacionPage />} />
         <Route path="/solicitudes/nueva" element={<FormularioSolicitudPage />} />
         <Route
           path="/equipo"
