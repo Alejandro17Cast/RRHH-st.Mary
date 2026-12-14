@@ -352,6 +352,30 @@ export async function obtenerHistorialSolicitudes(id: string): Promise<Solicitud
   }));
 }
 
+export type CambioHistorial = {
+  id: string;
+  campo: "AREA" | "ROL";
+  valorAnterior: string;
+  valorNuevo: string;
+  cambiadoEn: string;
+};
+
+export async function obtenerHistorialCambios(id: string): Promise<CambioHistorial[]> {
+  const { data, error } = await supabase
+    .from("historial_colaborador")
+    .select("id, campo, valor_anterior, valor_nuevo, cambiado_en")
+    .eq("colaborador_id", id)
+    .order("cambiado_en", { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((h) => ({
+    id: h.id,
+    campo: h.campo,
+    valorAnterior: h.valor_anterior,
+    valorNuevo: h.valor_nuevo,
+    cambiadoEn: h.cambiado_en,
+  }));
+}
+
 export type NotaInterna = {
   id: string;
   nota: string;
