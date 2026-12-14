@@ -4,6 +4,7 @@ import {
   obtenerDetalleColaborador,
   obtenerHistorialMovimientos,
   obtenerHistorialSolicitudes,
+  obtenerHistorialCambios,
   obtenerNotasInternas,
   crearNotaInterna,
   eliminarNotaInterna,
@@ -11,12 +12,23 @@ import {
   type DetalleColaborador,
   type MovimientoHistorial,
   type SolicitudHistorial,
+  type CambioHistorial,
   type NotaInterna,
 } from "../api";
 import { formatDias } from "../../../utils/format";
 import "./DetalleColaboradorPage.css";
 
 const TIPO_LABEL: Record<string, string> = { VACACIONES: "Vacaciones", PERMISO: "Permiso", SUBSIDIO: "Subsidio" };
+const CAMPO_LABEL: Record<CambioHistorial["campo"], string> = { AREA: "Área", ROL: "Rol" };
+const ROL_LABEL: Record<string, string> = {
+  PERSONAL: "Trabajador",
+  ENCARGADO_AREA: "Encargado de área",
+  RRHH: "Encargado de RRHH",
+};
+
+function etiquetaValor(campo: CambioHistorial["campo"], valor: string): string {
+  return campo === "ROL" ? (ROL_LABEL[valor] ?? valor) : valor;
+}
 
 function extraerMensaje(err: unknown, fallback: string): string {
   if (
@@ -35,6 +47,7 @@ export function DetalleColaboradorPage() {
   const [detalle, setDetalle] = useState<DetalleColaborador | null>(null);
   const [movimientos, setMovimientos] = useState<MovimientoHistorial[]>([]);
   const [solicitudes, setSolicitudes] = useState<SolicitudHistorial[]>([]);
+  const [cambios, setCambios] = useState<CambioHistorial[]>([]);
   const [notas, setNotas] = useState<NotaInterna[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -43,15 +56,17 @@ export function DetalleColaboradorPage() {
 
   async function cargarTodo(colaboradorId: string) {
     try {
-      const [miDetalle, misMovimientos, misSolicitudes, misNotas] = await Promise.all([
+      const [miDetalle, misMovimientos, misSolicitudes, misCambios, misNotas] = await Promise.all([
         obtenerDetalleColaborador(colaboradorId),
         obtenerHistorialMovimientos(colaboradorId),
         obtenerHistorialSolicitudes(colaboradorId),
+        obtenerHistorialCambios(colaboradorId),
         obtenerNotasInternas(colaboradorId),
       ]);
       setDetalle(miDetalle);
       setMovimientos(misMovimientos);
       setSolicitudes(misSolicitudes);
+      setCambios(misCambios);
       setNotas(misNotas);
     } catch (err) {
       setError(extraerMensaje(err, "No se pudo cargar el detalle del colaborador."));
@@ -178,6 +193,36 @@ export function DetalleColaboradorPage() {
               </li>
             ))}
           </ul>
+        )}
+      </section>
+
+      <section className="detalle-colaborador__seccion">
+        <h2>Historial de cambios</h2>
+        {cambios.length === 0 ? (
+          <p className="detalle-colaborador__vacio">No tiene cambios de área o rol registrados.</p>
+        ) : (
+          <div className="detalle-colaborador__tabla-wrap">
+            <table className="detalle-colaborador__tabla">
+              <thead>
+                <tr>
+                  <th>Fecha y hora</th>
+                  <th>Campo</th>
+                  <th>Antes</th>
+                  <th>Después</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cambios.map((c) => (
+                  <tr key={c.id}>
+                    <td>{new Date(c.cambiadoEn).toLocaleString("es-NI")}</td>
+                    <td>{CAMPO_LABEL[c.campo]}</td>
+                    <td>{etiquetaValor(c.campo, c.valorAnterior)}</td>
+                    <td>{etiquetaValor(c.campo, c.valorNuevo)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 
