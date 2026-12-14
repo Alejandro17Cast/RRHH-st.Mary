@@ -387,7 +387,13 @@ export function EvaluacionPage() {
 
           {puedeTenerEquipo && miEquipo.length > 0 && (
             <section className="evaluacion__seccion-pagina">
-              <h2>Mi equipo — evaluaciones pendientes</h2>
+              <h2>{soyRRHH ? "Colaboradores sin responsable asignado" : "Mi equipo — evaluaciones pendientes"}</h2>
+              {soyRRHH && (
+                <p className="evaluacion__subtexto">
+                  Quien ya tiene un responsable inmediato le toca a esa persona evaluarlo — revísalos desde Panel
+                  RRHH → Evaluaciones. Aquí solo aparece quien no tiene nadie asignado.
+                </p>
+              )}
               <div className="evaluacion__tabla-wrap">
                 <table className="evaluacion__tabla">
                   <thead>

@@ -189,10 +189,14 @@ export async function obtenerMiEquipoParaEvaluar(
     .from("colaboradores")
     .select("id, nombre, codigo, categoria_evaluacion_id, categorias_evaluacion(nombre)")
     .eq("activo", true)
+    .neq("id", miId)
     .order("nombre");
 
+  // RRHH es respaldo solo de quien no tiene responsable inmediato asignado
+  // -- quien sí lo tiene ya le toca a ese responsable, y RRHH los revisa
+  // igual desde el Panel RRHH → Evaluaciones (filtrado por área).
   consultaColaboradores = soyRRHH
-    ? consultaColaboradores.neq("id", miId)
+    ? consultaColaboradores.is("jefe_inmediato_id", null)
     : consultaColaboradores.eq("jefe_inmediato_id", miId);
 
   const { data: colaboradores, error } = await consultaColaboradores;
