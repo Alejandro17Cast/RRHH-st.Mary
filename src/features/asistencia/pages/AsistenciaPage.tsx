@@ -511,11 +511,11 @@ export function AsistenciaPage() {
                     <tbody>
                       {reporte.grupos.map((g) => (
                         <tr key={g.grupo}>
-                          <td>{g.etiqueta}</td>
-                          <td>{g.totalColaboradores}</td>
-                          <td>{g.presentesOJustificados}</td>
-                          <td>{g.tarde}</td>
-                          <td>
+                          <td data-label="Grupo">{g.etiqueta}</td>
+                          <td data-label="# colaboradores">{g.totalColaboradores}</td>
+                          <td data-label="Presentes/Justificados">{g.presentesOJustificados}</td>
+                          <td data-label="Ausentes/Tarde">{g.tarde}</td>
+                          <td data-label="% puntual">
                             {g.totalColaboradores > 0
                               ? formatearPorcentaje(g.presentesOJustificados / g.totalColaboradores)
                               : "—"}
@@ -523,11 +523,11 @@ export function AsistenciaPage() {
                         </tr>
                       ))}
                       <tr className="asistencia__tabla-totales">
-                        <td>Totales</td>
-                        <td>{reporte.totales.colaboradores}</td>
-                        <td>{reporte.totales.presentesOJustificados}</td>
-                        <td>{reporte.totales.tarde}</td>
-                        <td>
+                        <td data-label="Grupo">Totales</td>
+                        <td data-label="# colaboradores">{reporte.totales.colaboradores}</td>
+                        <td data-label="Presentes/Justificados">{reporte.totales.presentesOJustificados}</td>
+                        <td data-label="Ausentes/Tarde">{reporte.totales.tarde}</td>
+                        <td data-label="% puntual">
                           {reporte.totales.colaboradores > 0
                             ? formatearPorcentaje(reporte.totales.presentesOJustificados / reporte.totales.colaboradores)
                             : "—"}
@@ -568,18 +568,18 @@ export function AsistenciaPage() {
                           <tbody>
                             {g.personas.map((p) => (
                               <tr key={p.colaboradorId}>
-                                <td>
+                                <td data-label="Colaborador">
                                   {p.colaboradorNombre}{" "}
                                   <span className="asistencia__codigo-pill">{p.codigoColaborador}</span>
                                 </td>
-                                <td>
+                                <td data-label="Código">
                                   <span className={`asistencia__badge asistencia__badge--${p.codigo.toLowerCase()}`}>
                                     {CODIGO_LABEL[p.codigo]}
                                   </span>
                                 </td>
-                                <td>{p.horaMostrada ?? (p.codigo === "T" ? "No marcó" : "—")}</td>
-                                <td>{p.observacion ?? "—"}</td>
-                                <td>
+                                <td data-label="Hora">{p.horaMostrada ?? (p.codigo === "T" ? "No marcó" : "—")}</td>
+                                <td data-label="Observación">{p.observacion ?? "—"}</td>
+                                <td data-label="Acciones">
                                   {p.codigo === "AJ" || p.codigo === "J" ? (
                                     <button
                                       type="button"
@@ -794,19 +794,19 @@ export function AsistenciaPage() {
                       <tbody>
                         {periodo.grupos.map((g) => (
                           <tr key={g.grupo}>
-                            <td>{g.etiqueta}</td>
-                            <td>{g.colaboradores}</td>
-                            <td>{g.personaDias}</td>
-                            <td>{g.tarde}</td>
-                            <td>{formatearPorcentaje(g.porcentajePuntualidad)}</td>
+                            <td data-label="Grupo">{g.etiqueta}</td>
+                            <td data-label="# colaboradores">{g.colaboradores}</td>
+                            <td data-label="Días evaluados">{g.personaDias}</td>
+                            <td data-label="Tardanzas">{g.tarde}</td>
+                            <td data-label="% puntualidad">{formatearPorcentaje(g.porcentajePuntualidad)}</td>
                           </tr>
                         ))}
                         <tr className="asistencia__tabla-totales">
-                          <td>Totales</td>
-                          <td>—</td>
-                          <td>{periodo.totales.personaDias}</td>
-                          <td>{periodo.totales.tarde}</td>
-                          <td>{formatearPorcentaje(periodo.totales.porcentajePuntualidad)}</td>
+                          <td data-label="Grupo">Totales</td>
+                          <td data-label="# colaboradores">—</td>
+                          <td data-label="Días evaluados">{periodo.totales.personaDias}</td>
+                          <td data-label="Tardanzas">{periodo.totales.tarde}</td>
+                          <td data-label="% puntualidad">{formatearPorcentaje(periodo.totales.porcentajePuntualidad)}</td>
                         </tr>
                       </tbody>
                     </table>
@@ -828,12 +828,12 @@ export function AsistenciaPage() {
                           <tbody>
                             {periodo.rankingTarde.map((f) => (
                               <tr key={f.colaboradorId}>
-                                <td>
+                                <td data-label="Colaborador">
                                   {f.colaboradorNombre} <span className="asistencia__codigo-pill">{f.codigoColaborador}</span>
                                 </td>
-                                <td>{GRUPO_LABEL[f.grupoReporte]}</td>
-                                <td>{f.tarde}</td>
-                                <td>{f.diasEvaluados}</td>
+                                <td data-label="Grupo">{GRUPO_LABEL[f.grupoReporte]}</td>
+                                <td data-label="Tardanzas">{f.tarde}</td>
+                                <td data-label="Días evaluados">{f.diasEvaluados}</td>
                               </tr>
                             ))}
                           </tbody>
@@ -897,10 +897,10 @@ export function AsistenciaPage() {
                     const draft = edicionPersonas[p.colaboradorId] ?? p;
                     return (
                       <tr key={p.colaboradorId}>
-                        <td>
+                        <td data-label="Colaborador">
                           {p.nombre} <span className="asistencia__codigo-pill">{p.codigo}</span>
                         </td>
-                        <td>
+                        <td data-label="Grupo de reporte">
                           <select
                             value={draft.grupoReporte ?? ""}
                             onChange={(e) =>
@@ -919,7 +919,7 @@ export function AsistenciaPage() {
                             ))}
                           </select>
                         </td>
-                        <td>
+                        <td data-label="Hora de entrada especial">
                           <input
                             type="time"
                             value={draft.horaEntradaAutorizada?.slice(0, 5) ?? ""}
@@ -932,7 +932,7 @@ export function AsistenciaPage() {
                             }
                           />
                         </td>
-                        <td>
+                        <td data-label="Excluido">
                           <input
                             type="checkbox"
                             checked={draft.excluidoDeReporte}
@@ -941,7 +941,7 @@ export function AsistenciaPage() {
                             }
                           />
                         </td>
-                        <td>
+                        <td data-label="Solo salida">
                           <input
                             type="checkbox"
                             checked={draft.soloSalidaValida}
@@ -950,7 +950,7 @@ export function AsistenciaPage() {
                             }
                           />
                         </td>
-                        <td>
+                        <td data-label="Marcaje invertido">
                           <input
                             type="checkbox"
                             checked={draft.marcajeInvertido}
@@ -959,7 +959,7 @@ export function AsistenciaPage() {
                             }
                           />
                         </td>
-                        <td>
+                        <td data-label="Acción">
                           <button
                             type="button"
                             className="asistencia__boton-enlace"

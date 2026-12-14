@@ -595,4 +595,69 @@
     flex-direction: column;
     align-items: flex-start;
   }
+
+  /* iOS hace zoom automático al enfocar un campo con font-size < 16px */
+  .asistencia__form-justificar select,
+  .asistencia__form-justificar input {
+    font-size: 16px;
+  }
+
+  /* Todas las tablas: en vez de scroll horizontal, cada fila se muestra
+     como una tarjeta apilada con la etiqueta de cada columna al lado. */
+  .asistencia__tabla thead {
+    display: none;
+  }
+
+  .asistencia__tabla,
+  .asistencia__tabla tbody,
+  .asistencia__tabla tr,
+  .asistencia__tabla td {
+    display: block;
+    width: 100%;
+  }
+
+  .asistencia__tabla {
+    min-width: 0;
+  }
+
+  .asistencia__tabla tbody tr {
+    margin-bottom: 0.75rem;
+    border: 1px solid var(--as-border);
+    border-radius: var(--as-radius-md);
+    padding: 0.75rem 0.9rem;
+  }
+
+  .asistencia__tabla tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .asistencia__tabla tbody tr.asistencia__tabla-totales {
+    background: var(--as-bg);
+    border-width: 2px;
+  }
+
+  .asistencia__tabla tbody td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    border: none;
+    padding: 0.3rem 0;
+    text-align: right;
+  }
+
+  .asistencia__tabla tbody td::before {
+    content: attr(data-label);
+    font-weight: 700;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--as-muted);
+    text-align: left;
+  }
+
+  .asistencia__tabla select,
+  .asistencia__tabla input[type="time"] {
+    font-size: 16px;
+  }
 }
