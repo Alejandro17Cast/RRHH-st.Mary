@@ -606,6 +606,23 @@ button:disabled {
   font-family: inherit;
 }
 
+.rrhh__boton-enlace {
+  border: none;
+  background: transparent;
+  color: var(--r-navy);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  padding: 0;
+}
+
+.rrhh__codigo-pill {
+  font-size: 0.68rem;
+  color: var(--r-muted);
+  font-weight: 600;
+}
+
 .rrhh__edicion {
   display: flex;
   flex-wrap: wrap;

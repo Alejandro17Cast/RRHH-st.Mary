@@ -16,15 +16,23 @@ import {
   eliminarCierreArea,
   obtenerConfiguracionGeneral,
   actualizarConfiguracionGeneral,
+  obtenerCategoriasEvaluacion,
+  actualizarCategoriaEvaluacion,
+  crearCategoriaEvaluacion,
+  obtenerPeriodosEvaluacion,
+  actualizarPeriodoEvaluacion,
+  crearPeriodoEvaluacion,
   type TipoPersonal,
   type Area,
   type Feriado,
   type HorarioArea,
   type CierreArea,
+  type CategoriaEvaluacion,
+  type PeriodoEvaluacion,
 } from "../api";
 import "./ConfiguracionPage.css";
 
-type Tab = "tipos" | "areas" | "feriados" | "horarios" | "general";
+type Tab = "tipos" | "areas" | "feriados" | "horarios" | "evaluaciones" | "general";
 
 type EdicionHorario = { horaEntrada: string; horaSalida: string; vigenciaDesde: string };
 
@@ -65,6 +73,8 @@ export function ConfiguracionPage() {
   const [feriados, setFeriados] = useState<Feriado[]>([]);
   const [horarios, setHorarios] = useState<HorarioArea[]>([]);
   const [cierres, setCierres] = useState<CierreArea[]>([]);
+  const [categoriasEvaluacion, setCategoriasEvaluacion] = useState<CategoriaEvaluacion[]>([]);
+  const [periodosEvaluacion, setPeriodosEvaluacion] = useState<PeriodoEvaluacion[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [mensajeExito, setMensajeExito] = useState("");
@@ -98,21 +108,36 @@ export function ConfiguracionPage() {
   const [creandoCierre, setCreandoCierre] = useState(false);
   const [eliminandoCierreId, setEliminandoCierreId] = useState<string | null>(null);
 
+  const [nuevaCategoriaNombre, setNuevaCategoriaNombre] = useState("");
+  const [creandoCategoria, setCreandoCategoria] = useState(false);
+  const [guardandoCategoriaId, setGuardandoCategoriaId] = useState<string | null>(null);
+
+  const [nuevoPeriodoNombre, setNuevoPeriodoNombre] = useState("");
+  const [nuevoPeriodoInicio, setNuevoPeriodoInicio] = useState("");
+  const [nuevoPeriodoFin, setNuevoPeriodoFin] = useState("");
+  const [creandoPeriodo, setCreandoPeriodo] = useState(false);
+  const [guardandoPeriodoId, setGuardandoPeriodoId] = useState<string | null>(null);
+
   async function cargarTodo() {
     try {
-      const [misTipos, misAreas, misFeriados, misHorarios, misCierres, miConfigGeneral] = await Promise.all([
-        obtenerTiposPersonal(),
-        obtenerAreas(),
-        obtenerFeriados(),
-        obtenerHorariosArea(),
-        obtenerCierresArea(),
-        obtenerConfiguracionGeneral(),
-      ]);
+      const [misTipos, misAreas, misFeriados, misHorarios, misCierres, miConfigGeneral, misCategorias, misPeriodos] =
+        await Promise.all([
+          obtenerTiposPersonal(),
+          obtenerAreas(),
+          obtenerFeriados(),
+          obtenerHorariosArea(),
+          obtenerCierresArea(),
+          obtenerConfiguracionGeneral(),
+          obtenerCategoriasEvaluacion(),
+          obtenerPeriodosEvaluacion(),
+        ]);
       setTipos(misTipos);
       setAreas(misAreas);
       setFeriados(misFeriados);
       setHorarios(misHorarios);
       setCierres(misCierres);
+      setCategoriasEvaluacion(misCategorias);
+      setPeriodosEvaluacion(misPeriodos);
       setLimiteAcumulacion(miConfigGeneral.limiteAcumulacionDias?.toString() ?? "");
       setDiasEscalamiento(miConfigGeneral.diasEscalamiento?.toString() ?? "");
 
@@ -364,6 +389,90 @@ export function ConfiguracionPage() {
     }
   }
 
+  function actualizarCampoCategoria(id: string, campo: keyof CategoriaEvaluacion, valor: string | boolean) {
+    setCategoriasEvaluacion((actuales) => actuales.map((c) => (c.id === id ? { ...c, [campo]: valor } : c)));
+  }
+
+  async function guardarCategoria(categoria: CategoriaEvaluacion) {
+    const nombre = categoria.nombre.trim();
+    if (!nombre) {
+      setError("El nombre del puesto de evaluación no puede quedar vacío.");
+      return;
+    }
+
+    setGuardandoCategoriaId(categoria.id);
+    try {
+      await actualizarCategoriaEvaluacion(categoria.id, { nombre, activo: categoria.activo });
+      mostrarExito("Puesto de evaluación actualizado.");
+    } catch (err) {
+      setError(mensajeAmigable(err, "No se pudo guardar el puesto de evaluación."));
+    } finally {
+      setGuardandoCategoriaId(null);
+    }
+  }
+
+  async function handleCrearCategoria() {
+    const nombre = nuevaCategoriaNombre.trim();
+    if (!nombre) {
+      setError("Escribe el nombre del puesto de evaluación.");
+      return;
+    }
+
+    setCreandoCategoria(true);
+    try {
+      await crearCategoriaEvaluacion(nombre);
+      setNuevaCategoriaNombre("");
+      mostrarExito("Puesto de evaluación creado.");
+      await cargarTodo();
+    } catch (err) {
+      setError(mensajeAmigable(err, "No se pudo crear el puesto de evaluación."));
+    } finally {
+      setCreandoCategoria(false);
+    }
+  }
+
+  function actualizarCampoPeriodo(id: string, activo: boolean) {
+    setPeriodosEvaluacion((actuales) => actuales.map((p) => (p.id === id ? { ...p, activo } : p)));
+  }
+
+  async function guardarPeriodo(periodo: PeriodoEvaluacion) {
+    setGuardandoPeriodoId(periodo.id);
+    try {
+      await actualizarPeriodoEvaluacion(periodo.id, { activo: periodo.activo });
+      mostrarExito("Periodo de evaluación actualizado.");
+    } catch (err) {
+      setError(mensajeAmigable(err, "No se pudo guardar el periodo de evaluación."));
+    } finally {
+      setGuardandoPeriodoId(null);
+    }
+  }
+
+  async function handleCrearPeriodo() {
+    const nombre = nuevoPeriodoNombre.trim();
+    if (!nombre || !nuevoPeriodoInicio || !nuevoPeriodoFin) {
+      setError("Completa el nombre y las fechas de inicio y fin del periodo.");
+      return;
+    }
+    if (nuevoPeriodoFin < nuevoPeriodoInicio) {
+      setError("La fecha de fin no puede ser anterior a la fecha de inicio.");
+      return;
+    }
+
+    setCreandoPeriodo(true);
+    try {
+      await crearPeriodoEvaluacion({ nombre, fechaInicio: nuevoPeriodoInicio, fechaFin: nuevoPeriodoFin });
+      setNuevoPeriodoNombre("");
+      setNuevoPeriodoInicio("");
+      setNuevoPeriodoFin("");
+      mostrarExito("Periodo de evaluación creado.");
+      await cargarTodo();
+    } catch (err) {
+      setError(mensajeAmigable(err, "No se pudo crear el periodo de evaluación."));
+    } finally {
+      setCreandoPeriodo(false);
+    }
+  }
+
   async function handleGuardarGeneral() {
     const limite = limiteAcumulacion.trim() === "" ? null : Number(limiteAcumulacion.replace(",", "."));
     const escalamiento = diasEscalamiento.trim() === "" ? null : Number(diasEscalamiento);
@@ -445,6 +554,16 @@ export function ConfiguracionPage() {
           onClick={() => setTab("horarios")}
         >
           Horarios y cierres
+        </button>
+        <button
+          type="button"
+          role="tab"
+          data-icon="✓"
+          aria-selected={tab === "evaluaciones"}
+          className={`configuracion__tab ${tab === "evaluaciones" ? "configuracion__tab--activa" : ""}`}
+          onClick={() => setTab("evaluaciones")}
+        >
+          Evaluaciones
         </button>
         <button
           type="button"
@@ -838,6 +957,157 @@ export function ConfiguracionPage() {
               disabled={creandoCierre}
             >
               {creandoCierre ? "Agregando…" : "Agregar cierre"}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {tab === "evaluaciones" && (
+        <section className="configuracion__seccion">
+          <h2>Periodos de evaluación</h2>
+          <p className="configuracion__ayuda">
+            Mientras un periodo esté activo y la fecha de hoy esté dentro de su rango, todos pueden responder su
+            autoevaluación (y la evaluación de su responsable inmediato) y los encargados pueden evaluar a su
+            equipo. Desactívalo para cerrarlo antes de tiempo.
+          </p>
+
+          {periodosEvaluacion.length === 0 ? (
+            <p className="configuracion__vacio">No hay periodos de evaluación registrados todavía.</p>
+          ) : (
+            <div className="configuracion__tabla-wrap">
+              <table className="configuracion__tabla">
+                <thead>
+                  <tr>
+                    <th>Nombre</th>
+                    <th>Desde</th>
+                    <th>Hasta</th>
+                    <th>Activo</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {periodosEvaluacion.map((p) => (
+                    <tr key={p.id}>
+                      <td>{p.nombre}</td>
+                      <td>{formatFecha(p.fechaInicio)}</td>
+                      <td>{formatFecha(p.fechaFin)}</td>
+                      <td>
+                        <input
+                          type="checkbox"
+                          checked={p.activo}
+                          onChange={(e) => actualizarCampoPeriodo(p.id, e.target.checked)}
+                        />
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="configuracion__boton-guardar"
+                          disabled={guardandoPeriodoId === p.id}
+                          onClick={() => guardarPeriodo(p)}
+                        >
+                          {guardandoPeriodoId === p.id ? "Guardando…" : "Guardar"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <div className="configuracion__nuevo">
+            <label>
+              Nombre
+              <input
+                type="text"
+                placeholder="Ej: Semestre 1 2026"
+                value={nuevoPeriodoNombre}
+                onChange={(e) => setNuevoPeriodoNombre(e.target.value)}
+              />
+            </label>
+            <label>
+              Desde
+              <input type="date" value={nuevoPeriodoInicio} onChange={(e) => setNuevoPeriodoInicio(e.target.value)} />
+            </label>
+            <label>
+              Hasta
+              <input type="date" value={nuevoPeriodoFin} onChange={(e) => setNuevoPeriodoFin(e.target.value)} />
+            </label>
+            <button
+              type="button"
+              className="configuracion__boton-agregar"
+              onClick={handleCrearPeriodo}
+              disabled={creandoPeriodo}
+            >
+              {creandoPeriodo ? "Creando…" : "Crear periodo"}
+            </button>
+          </div>
+
+          <h2>Puestos de evaluación</h2>
+          <p className="configuracion__ayuda">
+            Cada colaborador tiene asignado uno de estos puestos (en su ficha, en Colaboradores) para saber qué
+            formulario de autoevaluación y evaluación le corresponde.
+          </p>
+
+          <div className="configuracion__tabla-wrap">
+            <table className="configuracion__tabla">
+              <thead>
+                <tr>
+                  <th>Nombre</th>
+                  <th>Activo</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {categoriasEvaluacion.map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      <input
+                        type="text"
+                        value={c.nombre}
+                        onChange={(e) => actualizarCampoCategoria(c.id, "nombre", e.target.value)}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="checkbox"
+                        checked={c.activo}
+                        onChange={(e) => actualizarCampoCategoria(c.id, "activo", e.target.checked)}
+                      />
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="configuracion__boton-guardar"
+                        disabled={guardandoCategoriaId === c.id}
+                        onClick={() => guardarCategoria(c)}
+                      >
+                        {guardandoCategoriaId === c.id ? "Guardando…" : "Guardar"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="configuracion__nuevo">
+            <label>
+              Nombre del puesto
+              <input
+                type="text"
+                placeholder="Ej: Conserjería"
+                value={nuevaCategoriaNombre}
+                onChange={(e) => setNuevaCategoriaNombre(e.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="configuracion__boton-agregar"
+              onClick={handleCrearCategoria}
+              disabled={creandoCategoria}
+            >
+              {creandoCategoria ? "Agregando…" : "Agregar puesto"}
             </button>
           </div>
         </section>
