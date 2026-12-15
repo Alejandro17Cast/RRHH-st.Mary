@@ -509,6 +509,9 @@ export function ConfiguracionPage() {
       <header className="configuracion__header">
         <span className="configuracion__eyebrow">Recursos Humanos</span>
         <h1 className="configuracion__titulo">Configuración</h1>
+        <p className="configuracion__subtitulo">
+          Personal, áreas, feriados, horarios y los parámetros generales del sistema.
+        </p>
       </header>
 
       {error && <p role="alert" className="configuracion__error">{error}</p>}
@@ -518,7 +521,6 @@ export function ConfiguracionPage() {
         <button
           type="button"
           role="tab"
-          data-icon="☰"
           aria-selected={tab === "tipos"}
           className={`configuracion__tab ${tab === "tipos" ? "configuracion__tab--activa" : ""}`}
           onClick={() => setTab("tipos")}
@@ -528,7 +530,6 @@ export function ConfiguracionPage() {
         <button
           type="button"
           role="tab"
-          data-icon="▦"
           aria-selected={tab === "areas"}
           className={`configuracion__tab ${tab === "areas" ? "configuracion__tab--activa" : ""}`}
           onClick={() => setTab("areas")}
@@ -538,7 +539,6 @@ export function ConfiguracionPage() {
         <button
           type="button"
           role="tab"
-          data-icon="✦"
           aria-selected={tab === "feriados"}
           className={`configuracion__tab ${tab === "feriados" ? "configuracion__tab--activa" : ""}`}
           onClick={() => setTab("feriados")}
@@ -548,7 +548,6 @@ export function ConfiguracionPage() {
         <button
           type="button"
           role="tab"
-          data-icon="◷"
           aria-selected={tab === "horarios"}
           className={`configuracion__tab ${tab === "horarios" ? "configuracion__tab--activa" : ""}`}
           onClick={() => setTab("horarios")}
@@ -558,7 +557,6 @@ export function ConfiguracionPage() {
         <button
           type="button"
           role="tab"
-          data-icon="✓"
           aria-selected={tab === "evaluaciones"}
           className={`configuracion__tab ${tab === "evaluaciones" ? "configuracion__tab--activa" : ""}`}
           onClick={() => setTab("evaluaciones")}
@@ -568,7 +566,6 @@ export function ConfiguracionPage() {
         <button
           type="button"
           role="tab"
-          data-icon="±"
           aria-selected={tab === "general"}
           className={`configuracion__tab ${tab === "general" ? "configuracion__tab--activa" : ""}`}
           onClick={() => setTab("general")}
@@ -580,6 +577,10 @@ export function ConfiguracionPage() {
       {tab === "tipos" && (
         <section className="configuracion__seccion">
           <h2>Tipos de personal</h2>
+          <p className="configuracion__ayuda">
+            Define cuántos días de vacaciones al año acumula cada tipo de personal y el prefijo de su código
+            (por ejemplo, AC para Académico).
+          </p>
           <div className="configuracion__tabla-wrap">
             <table className="configuracion__tabla">
               <thead>
@@ -677,6 +678,9 @@ export function ConfiguracionPage() {
       {tab === "areas" && (
         <section className="configuracion__seccion">
           <h2>Áreas</h2>
+          <p className="configuracion__ayuda">
+            El mínimo de personal se usa para avisar si una solicitud dejaría al área por debajo de ese número.
+          </p>
           <div className="configuracion__tabla-wrap">
             <table className="configuracion__tabla">
               <thead>
@@ -769,7 +773,7 @@ export function ConfiguracionPage() {
                 <tbody>
                   {feriados.map((f) => (
                     <tr key={f.id}>
-                      <td data-label="Fecha">{new Date(f.fecha).toLocaleDateString("es-NI")}</td>
+                      <td data-label="Fecha">{formatFecha(f.fecha)}</td>
                       <td data-label="Nombre">{f.nombre}</td>
                       <td data-label="Acción">
                         <button
@@ -810,6 +814,7 @@ export function ConfiguracionPage() {
       )}
 
       {tab === "horarios" && (
+        <>
         <section className="configuracion__seccion">
           <h2>Horario por área</h2>
           <p className="configuracion__ayuda">
@@ -823,8 +828,8 @@ export function ConfiguracionPage() {
                 <tr>
                   <th>Área</th>
                   <th>Horario vigente</th>
-                  <th>Nueva entrada</th>
-                  <th>Nueva salida</th>
+                  <th>Entrada</th>
+                  <th>Salida</th>
                   <th>Vigente desde</th>
                   <th></th>
                 </tr>
@@ -836,20 +841,25 @@ export function ConfiguracionPage() {
                     <tr key={h.areaId}>
                       <td data-label="Área">{h.areaNombre}</td>
                       <td data-label="Horario vigente">
-                        {h.horaEntrada && h.horaSalida
-                          ? `${h.horaEntrada.slice(0, 5)} - ${h.horaSalida.slice(0, 5)} (desde ${formatFecha(
-                              h.vigenciaDesde!
-                            )})`
-                          : "Sin horario definido"}
+                        {h.horaEntrada && h.horaSalida ? (
+                          <span className="configuracion__horario-estado configuracion__horario-estado--definido">
+                            {h.horaEntrada.slice(0, 5)} – {h.horaSalida.slice(0, 5)}
+                            <span className="configuracion__horario-desde">desde {formatFecha(h.vigenciaDesde!)}</span>
+                          </span>
+                        ) : (
+                          <span className="configuracion__horario-estado configuracion__horario-estado--vacio">
+                            Sin horario definido
+                          </span>
+                        )}
                       </td>
-                      <td data-label="Nueva entrada">
+                      <td data-label="Entrada">
                         <input
                           type="time"
                           value={draft.horaEntrada}
                           onChange={(e) => actualizarCampoEdicionHorario(h.areaId, "horaEntrada", e.target.value)}
                         />
                       </td>
-                      <td data-label="Nueva salida">
+                      <td data-label="Salida">
                         <input
                           type="time"
                           value={draft.horaSalida}
@@ -879,7 +889,9 @@ export function ConfiguracionPage() {
               </tbody>
             </table>
           </div>
+        </section>
 
+        <section className="configuracion__seccion">
           <h2>Cierres de área</h2>
           <p className="configuracion__ayuda">
             Marca un área completa como no laborable en un rango de fechas (por ejemplo, vacaciones de todo el
@@ -960,9 +972,11 @@ export function ConfiguracionPage() {
             </button>
           </div>
         </section>
+        </>
       )}
 
       {tab === "evaluaciones" && (
+        <>
         <section className="configuracion__seccion">
           <h2>Periodos de evaluación</h2>
           <p className="configuracion__ayuda">
@@ -1042,7 +1056,9 @@ export function ConfiguracionPage() {
               {creandoPeriodo ? "Creando…" : "Crear periodo"}
             </button>
           </div>
+        </section>
 
+        <section className="configuracion__seccion">
           <h2>Puestos de evaluación</h2>
           <p className="configuracion__ayuda">
             Cada colaborador tiene asignado uno de estos puestos (en su ficha, en Colaboradores) para saber qué
@@ -1111,6 +1127,7 @@ export function ConfiguracionPage() {
             </button>
           </div>
         </section>
+        </>
       )}
 
       {tab === "general" && (

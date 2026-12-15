@@ -11,7 +11,7 @@ import {
   type DuracionPermiso,
   type MotivoPermiso,
 } from "../api";
-import { formatDias } from "../../../utils/format";
+import { formatDias, formatFecha } from "../../../utils/format";
 import { imprimirSolicitud } from "../../../utils/imprimirSolicitud";
 import "./FormularioSolicitudPage.css";
 
@@ -441,10 +441,8 @@ export function FormularioSolicitudPage() {
                     </td>
                     <td data-label="Fecha(s)">
                       {s.tipo === "VACACIONES" || s.tipo === "SUBSIDIO"
-                        ? `${new Date(s.fecha_inicio!).toLocaleDateString("es-NI")} - ${new Date(
-                            s.fecha_fin!
-                          ).toLocaleDateString("es-NI")}`
-                        : new Date(s.fecha_permiso!).toLocaleDateString("es-NI")}
+                        ? `${formatFecha(s.fecha_inicio!)} - ${formatFecha(s.fecha_fin!)}`
+                        : formatFecha(s.fecha_permiso!)}
                     </td>
                     <td data-label="Detalle">
                       {s.tipo === "VACACIONES"

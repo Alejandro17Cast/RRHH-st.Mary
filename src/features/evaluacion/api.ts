@@ -1,6 +1,7 @@
 // src/features/evaluacion/api.ts
 import { supabase } from "../../lib/supabase";
 import { unoDeRelacion } from "../../utils/supabase-helpers";
+import { aFechaISO } from "../../utils/format";
 
 export type ModoEvaluacion = "AUTOEVALUACION" | "EVALUACION_ENCARGADO" | "EVALUACION_JEFE";
 
@@ -12,7 +13,7 @@ export type PeriodoEvaluacion = {
 };
 
 export async function obtenerPeriodoVigente(): Promise<PeriodoEvaluacion | null> {
-  const hoy = new Date().toISOString().slice(0, 10);
+  const hoy = aFechaISO();
   const { data, error } = await supabase
     .from("periodos_evaluacion")
     .select("id, nombre, fecha_inicio, fecha_fin")

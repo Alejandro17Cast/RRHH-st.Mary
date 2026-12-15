@@ -15,18 +15,18 @@
 }
 
 .notificaciones__item--solicitud_aprobada {
-  background: #dcfce7;
-  color: #166534;
+  background: color-mix(in srgb, var(--stm-green) 14%, white);
+  color: color-mix(in srgb, var(--stm-green) 65%, black);
 }
 
 .notificaciones__item--solicitud_rechazada {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--rose-soft);
+  color: var(--rose-ink);
 }
 
 .notificaciones__item--acumulacion_excesiva {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--amber-soft);
+  color: var(--amber-ink);
 }
 
 .notificaciones__item button {

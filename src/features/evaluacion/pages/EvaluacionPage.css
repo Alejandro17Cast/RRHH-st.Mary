@@ -1,5 +1,4 @@
 /* src/features/evaluacion/pages/EvaluacionPage.css */
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 /* ==========================================================================
    EvaluacionPage — misma línea visual que FormularioSolicitud/Vacaciones
@@ -8,25 +7,25 @@
    ========================================================================== */
 
 .evaluacion {
-  --ev-navy: var(--stm-navy, #123b6d);
-  --ev-green: var(--stm-green, #1f8a4c);
+  --ev-navy: var(--stm-navy);
+  --ev-green: var(--stm-green);
 
-  --ev-bg: var(--background, #f2f3f7);
-  --ev-card: #ffffff;
-  --ev-border: #edeef2;
-  --ev-text: #14181f;
-  --ev-muted: #868c98;
-  --ev-rose-ink: #a1322a;
-  --ev-rose-soft: #fbe3e1;
-  --ev-amber-ink: #92650a;
-  --ev-amber-soft: #fbedd3;
+  --ev-bg: var(--background);
+  --ev-card: var(--card);
+  --ev-border: var(--card-border);
+  --ev-text: var(--card-text);
+  --ev-muted: var(--card-muted);
+  --ev-rose-ink: var(--rose-ink);
+  --ev-rose-soft: var(--rose-soft);
+  --ev-amber-ink: var(--amber-ink);
+  --ev-amber-soft: var(--amber-soft);
   --ev-green-ink: color-mix(in srgb, var(--ev-green) 70%, black);
   --ev-green-soft: color-mix(in srgb, var(--ev-green) 16%, white);
 
-  --ev-radius-lg: 1.25rem;
-  --ev-radius-md: 0.9rem;
-  --ev-radius-pill: 999px;
-  --ev-shadow: 0 1px 2px rgba(20, 24, 31, 0.04), 0 14px 32px -12px rgba(20, 24, 31, 0.14);
+  --ev-radius-lg: var(--radius-lg);
+  --ev-radius-md: var(--radius-md);
+  --ev-radius-pill: var(--radius-pill);
+  --ev-shadow: var(--shadow-card);
 
   font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
   color: var(--ev-text);
@@ -313,9 +312,24 @@
   cursor: default;
 }
 
-/* Formulario / detalle de respuesta -- tarjeta con barra de color arriba */
+/* Formulario / detalle de respuesta -- tarjeta con barra de color arriba.
+   DetalleRespuestaVista también se usa embebido en el Panel RRHH (revisión
+   de evaluaciones), fuera del contenedor .evaluacion de esta página — así
+   que redeclara aquí las variables que necesita en vez de depender de
+   heredarlas, para no quedar "aplastado" sin shadow/borde/colores. */
 
 .evaluacion__formulario {
+  --ev-navy: var(--stm-navy);
+  --ev-green: var(--stm-green);
+  --ev-bg: var(--background);
+  --ev-card: var(--card);
+  --ev-border: var(--card-border);
+  --ev-muted: var(--card-muted);
+  --ev-radius-lg: var(--radius-lg);
+  --ev-radius-md: var(--radius-md);
+  --ev-radius-pill: var(--radius-pill);
+  --ev-shadow: var(--shadow-card);
+
   background: var(--ev-card);
   border: 1px solid var(--ev-border);
   border-radius: var(--ev-radius-lg);

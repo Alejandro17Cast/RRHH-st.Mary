@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 /* ==========================================================================
    RRHHPage — misma línea visual que Vacaciones/Formulario:
@@ -6,30 +5,30 @@
    ========================================================================== */
 
 .rrhh {
-  --r-navy: var(--stm-navy, #123b6d);
-  --r-green: var(--stm-green, #1f8a4c);
+  --r-navy: var(--stm-navy);
+  --r-green: var(--stm-green);
 
-  --r-bg: var(--background, #f2f3f7);
-  --r-card: #ffffff;
-  --r-border: #edeef2;
-  --r-text: #14181f;
-  --r-muted: #868c98;
+  --r-bg: var(--background);
+  --r-card: var(--card);
+  --r-border: var(--card-border);
+  --r-text: var(--card-text);
+  --r-muted: var(--card-muted);
 
-  --r-amber-ink: #92650a;
-  --r-amber-soft: #fbedd3;
-  --r-indigo-ink: #3730a3;
-  --r-indigo-soft: #e0e7ff;
-  --r-rose-ink: #a1322a;
-  --r-rose-soft: #fbe3e1;
-  --r-grey-ink: #374151;
-  --r-grey-soft: #e5e7eb;
-  --r-cyan-ink: #155e75;
-  --r-cyan-soft: #cffafe;
+  --r-amber-ink: var(--amber-ink);
+  --r-amber-soft: var(--amber-soft);
+  --r-indigo-ink: var(--indigo-ink);
+  --r-indigo-soft: var(--indigo-soft);
+  --r-rose-ink: var(--rose-ink);
+  --r-rose-soft: var(--rose-soft);
+  --r-grey-ink: var(--grey-ink);
+  --r-grey-soft: var(--grey-soft);
+  --r-cyan-ink: var(--cyan-ink);
+  --r-cyan-soft: var(--cyan-soft);
 
-  --r-radius-lg: 1.25rem;
-  --r-radius-md: 0.9rem;
-  --r-radius-pill: 999px;
-  --r-shadow: 0 1px 2px rgba(20, 24, 31, 0.04), 0 14px 32px -12px rgba(20, 24, 31, 0.14);
+  --r-radius-lg: var(--radius-lg);
+  --r-radius-md: var(--radius-md);
+  --r-radius-pill: var(--radius-pill);
+  --r-shadow: var(--shadow-card);
 
   font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
   color: var(--r-text);
@@ -54,21 +53,43 @@
   gap: 0.2rem;
 }
 
-.rrhh__eyebrow {
-  display: block;
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--r-muted);
+.rrhh__titulo-principal {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--r-text);
 }
 
 .rrhh__titulo {
   margin: 0;
-  font-size: 1.3rem;
+  font-size: 1.1rem;
   font-weight: 800;
   letter-spacing: -0.01em;
   color: var(--r-text);
+}
+
+.rrhh__seccion-encabezado {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.rrhh__seccion-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: var(--r-radius-md);
+  background: color-mix(in srgb, var(--r-navy) 9%, white);
+  color: var(--r-navy);
+}
+
+.rrhh__seccion-icono svg {
+  width: 1.1rem;
+  height: 1.1rem;
 }
 
 .rrhh__subtitulo {
@@ -93,10 +114,75 @@
   font-weight: 600;
 }
 
-.rrhh__aviso-autoaprobacion {
+.rrhh__deshacer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  background: color-mix(in srgb, var(--r-navy) 6%, white);
+  border: 1px solid color-mix(in srgb, var(--r-navy) 18%, transparent);
+  color: var(--r-text);
+  padding: 0.65rem 0.65rem 0.65rem 1rem;
+  border-radius: var(--r-radius-md);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.rrhh__deshacer-acciones {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.rrhh__deshacer-boton {
+  border: none;
+  background: var(--r-navy);
+  color: white;
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--r-radius-pill);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+  transition: filter 0.12s ease;
+}
+
+.rrhh__deshacer-boton:hover:not(:disabled) {
+  filter: brightness(1.15);
+}
+
+.rrhh__deshacer-cerrar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border: none;
+  background: transparent;
+  color: var(--r-muted);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.rrhh__deshacer-cerrar:hover {
+  background: color-mix(in srgb, var(--r-navy) 10%, transparent);
+  color: var(--r-navy);
+}
+
+.rrhh__deshacer-cerrar svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.rrhh__aviso-autoaprobacion,
+.rrhh__escalada {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   background: var(--r-amber-soft);
   color: var(--r-amber-ink);
-  border: 1px solid color-mix(in srgb, var(--r-amber-ink) 25%, transparent);
   padding: 0.65rem 0.9rem;
   border-radius: var(--r-radius-md);
   margin: 0;
@@ -104,19 +190,35 @@
   font-weight: 600;
 }
 
+.rrhh__aviso-autoaprobacion {
+  border: 1px solid color-mix(in srgb, var(--r-amber-ink) 25%, transparent);
+}
+
 .rrhh__escalada {
-  background: var(--r-amber-soft);
-  color: var(--r-amber-ink);
   padding: 0.5rem 0.75rem;
-  border-radius: var(--r-radius-md);
-  margin: 0;
   font-size: 0.78rem;
-  font-weight: 600;
+}
+
+.rrhh__aviso-autoaprobacion svg,
+.rrhh__escalada svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex-shrink: 0;
 }
 
 /* ==========================================================================
    Pestañas — estilo CITA (glyph + subrayado), en navy/verde
    ========================================================================== */
+
+.rrhh__tabs-wrap {
+  position: relative;
+  border-bottom: 1px solid var(--r-border);
+  /* Difumina el borde de las pestañas cuando hay más contenido para hacer
+     scroll horizontal — sin esto, el corte se ve como si la barra estuviera
+     rota. */
+  mask-image: linear-gradient(to right, transparent 0, black 14px, black calc(100% - 14px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, black 14px, black calc(100% - 14px), transparent 100%);
+}
 
 .rrhh__tabs {
   display: flex;
@@ -124,7 +226,6 @@
   gap: 0.3rem;
   min-height: 2.75rem;
   overflow-x: auto;
-  border-bottom: 1px solid var(--r-border);
   scrollbar-width: thin;
 }
 
@@ -133,7 +234,7 @@
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
   min-height: 2.75rem;
   padding: 0 0.9rem 0.2rem;
   border: none;
@@ -146,13 +247,6 @@
   white-space: nowrap;
   cursor: pointer;
   transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
-}
-
-.rrhh__tab::before {
-  
-  font-size: 0.95rem;
-  line-height: 1;
-  color: currentColor;
 }
 
 .rrhh__tab:hover {
@@ -199,6 +293,7 @@
 }
 
 .rrhh__tarjeta {
+  position: relative;
   background: var(--r-card);
   border: 1px solid var(--r-border);
   border-radius: var(--r-radius-lg);
@@ -210,6 +305,28 @@
   background: var(--r-navy);
   color: white;
   border-color: var(--r-navy);
+}
+
+.rrhh__tarjeta-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--r-radius-md);
+  background: color-mix(in srgb, var(--r-navy) 9%, white);
+  color: var(--r-navy);
+  margin-bottom: 0.6rem;
+}
+
+.rrhh__tarjeta--principal .rrhh__tarjeta-icono {
+  background: color-mix(in srgb, white 18%, transparent);
+  color: white;
+}
+
+.rrhh__tarjeta-icono svg {
+  width: 1.05rem;
+  height: 1.05rem;
 }
 
 .rrhh__tarjeta-etiqueta {
@@ -249,15 +366,43 @@
 }
 
 .rrhh__desglose-fila {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(60px, 5rem) auto;
+  align-items: center;
+  gap: 0.85rem;
   font-size: 0.85rem;
-  padding: 0.5rem 0;
+  padding: 0.55rem 0;
   border-bottom: 1px solid var(--r-border);
 }
 
 .rrhh__desglose-fila:last-child {
   border-bottom: none;
+}
+
+.rrhh__desglose-etiqueta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rrhh__desglose-barra {
+  display: block;
+  height: 0.4rem;
+  border-radius: var(--r-radius-pill);
+  background: color-mix(in srgb, var(--r-navy) 8%, white);
+  overflow: hidden;
+}
+
+.rrhh__desglose-barra-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-radius-pill);
+  background: var(--r-navy);
+  transition: width 0.3s var(--ease-out);
+}
+
+.rrhh__desglose-barra-fill--negativo {
+  background: var(--r-rose-ink);
 }
 
 /* ==========================================================================
@@ -276,9 +421,25 @@
 }
 
 .rrhh__vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
   color: var(--r-muted);
   font-size: 0.9rem;
+  text-align: center;
+  padding: 2rem 1rem;
+}
+
+.rrhh__vacio p {
   margin: 0;
+  max-width: 32ch;
+}
+
+.rrhh__vacio svg {
+  width: 2rem;
+  height: 2rem;
+  opacity: 0.5;
 }
 
 /* ==========================================================================
@@ -338,16 +499,53 @@
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+
+.rrhh__th-ordenable {
+  display: table-cell;
   cursor: pointer;
   user-select: none;
+  transition: color 0.12s ease;
+}
+
+.rrhh__th-ordenable:hover {
+  color: var(--r-navy);
+}
+
+.rrhh__icono-orden {
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-left: 0.15rem;
+  vertical-align: -1px;
+  opacity: 0.4;
+}
+
+.rrhh__icono-orden--activo {
+  opacity: 1;
+  color: var(--r-navy);
+}
+
+.rrhh__icono-orden--desc {
+  transform: scaleY(-1);
 }
 
 .rrhh__tabla tbody tr:last-child td {
   border-bottom: none;
 }
 
+/* Zebra sutil: ayuda a seguir la fila en tablas largas (Colaboradores,
+   Evaluaciones) sin competir con el color de los badges/enlaces. */
+.rrhh__tabla tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--r-bg) 55%, white);
+}
+
 .rrhh__tabla tbody tr:hover {
   background: var(--r-bg);
+}
+
+.rrhh__dato-faltante {
+  color: var(--r-muted);
+  font-style: italic;
 }
 
 .rrhh__saldo--negativo {
@@ -472,6 +670,33 @@
   color: white;
 }
 
+.rrhh__acciones-fila {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* Eliminar borra el registro por completo (a diferencia de Cancelar, que
+   solo cambia el estado) — se deja como enlace discreto, no como píldora,
+   para que no compita visualmente con la acción del día a día. */
+.rrhh__boton-eliminar {
+  border: none;
+  background: transparent;
+  color: var(--r-rose-ink);
+  padding: 0.3rem 0.6rem;
+  border-radius: var(--r-radius-pill);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.12s ease;
+}
+
+.rrhh__boton-eliminar:hover:not(:disabled) {
+  background: var(--r-rose-soft);
+}
+
 .rrhh__boton-exportar,
 .rrhh__boton-pdf {
   border: 1px solid var(--r-border);
@@ -531,6 +756,43 @@ button:disabled {
 .rrhh__badge--rechazada { background: var(--r-rose-soft); color: var(--r-rose-ink); }
 .rrhh__badge--cancelada { background: var(--r-grey-soft); color: var(--r-grey-ink); }
 .rrhh__badge--disfrutada { background: var(--r-cyan-soft); color: var(--r-cyan-ink); }
+
+/* Botón de la columna "Constancia" en Subsidios: pendiente se puede marcar
+   como entregada, y recibida se puede revertir por si fue un clic de más. */
+.rrhh__constancia-boton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: none;
+  padding: 0.3rem 0.8rem;
+  border-radius: var(--r-radius-pill);
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.rrhh__constancia-boton--pendiente {
+  background: var(--r-amber-soft);
+  color: var(--r-amber-ink);
+}
+
+.rrhh__constancia-boton--recibida {
+  background: color-mix(in srgb, var(--r-green) 16%, white);
+  color: color-mix(in srgb, var(--r-green) 70%, black);
+}
+
+.rrhh__constancia-boton svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.rrhh__constancia-boton:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+}
 
 /* ==========================================================================
    Formulario de ajuste manual
@@ -617,6 +879,18 @@ button:disabled {
   padding: 0;
 }
 
+.rrhh__boton-enlace--volver {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  align-self: flex-start;
+}
+
+.rrhh__boton-enlace--volver svg {
+  width: 1rem;
+  height: 1rem;
+}
+
 .rrhh__codigo-pill {
   font-size: 0.68rem;
   color: var(--r-muted);
@@ -638,6 +912,10 @@ button:disabled {
    ========================================================================== */
 
 @media (max-width: 600px) {
+  .rrhh__deshacer {
+    flex-wrap: wrap;
+  }
+
   .rrhh__solicitud-acciones {
     flex-wrap: wrap;
   }

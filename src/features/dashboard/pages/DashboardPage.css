@@ -1,20 +1,19 @@
 /* src/features/dashboard/pages/DashboardPage.css */
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 .dashboard {
-  --d-navy: var(--stm-navy, #123b6d);
-  --d-green: var(--stm-green, #1f8a4c);
-  --d-bg: var(--background, #f2f3f7);
-  --d-card: #ffffff;
-  --d-border: #edeef2;
-  --d-text: #14181f;
-  --d-muted: #868c98;
-  --d-rose-ink: #a1322a;
-  --d-rose-soft: #fbe3e1;
-  --d-radius-lg: 1.5rem;
-  --d-radius-md: 1rem;
-  --d-radius-pill: 999px;
-  --d-shadow: 0 1px 2px rgba(20, 24, 31, 0.04), 0 20px 40px -16px rgba(20, 24, 31, 0.16);
+  --d-navy: var(--stm-navy);
+  --d-green: var(--stm-green);
+  --d-bg: var(--background);
+  --d-card: var(--card);
+  --d-border: var(--card-border);
+  --d-text: var(--card-text);
+  --d-muted: var(--card-muted);
+  --d-rose-ink: var(--rose-ink);
+  --d-rose-soft: var(--rose-soft);
+  --d-radius-lg: var(--radius-lg);
+  --d-radius-md: var(--radius-md);
+  --d-radius-pill: var(--radius-pill);
+  --d-shadow: var(--shadow-card);
 
   font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
   color: var(--d-text);

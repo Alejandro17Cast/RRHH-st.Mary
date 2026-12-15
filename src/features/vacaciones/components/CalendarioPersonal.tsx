@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { obtenerSemanaSanta } from "../../../utils/semanaSanta";
+import { aFechaISO } from "../../../utils/format";
 import "./CalendarioPersonal.css";
 
 type RangoFechas = { fecha_inicio: string; fecha_fin: string };
@@ -12,7 +13,7 @@ const MESES = [
 ];
 
 function aIso(fecha: Date) {
-  return fecha.toISOString().slice(0, 10);
+  return aFechaISO(fecha);
 }
 
 function estaEnRango(fecha: Date, inicio: string, fin: string) {

@@ -9,6 +9,7 @@ import type {
 import { obtenerDesgloceAnual } from "./api";
 import type { ColaboradorConSaldo } from "../colaboradores/api";
 import { diasSubsidio } from "../rrhh/api";
+import { aFechaISO } from "../../utils/format";
 
 // -----------------------------------------------------------------------
 // Estilo compartido — encabezado de marca (logo + título) y tabla
@@ -408,7 +409,7 @@ export async function exportarReporteSolicitudesAExcel(
     nombreHoja: "Solicitudes",
     titulo: "Reporte de solicitudes",
     subtitulo: `Periodo ${formatearFechaLarga(desde)} — ${formatearFechaLarga(hasta)} · Generado el ${formatearFechaLarga(
-      new Date().toISOString().slice(0, 10)
+      aFechaISO()
     )}`,
     columnas,
   });
@@ -422,7 +423,7 @@ export async function exportarReporteSolicitudesAExcel(
       hastaF: f.tipo === "VACACIONES" || f.tipo === "SUBSIDIO" ? f.fechaFin ?? "" : f.fechaPermiso ?? "",
       dias: f.tipo === "SUBSIDIO" ? diasSubsidio(f.fechaInicio, f.fechaFin) : f.diasSolicitados ?? "",
       estado: ESTADO_LABEL[f.estado] ?? f.estado,
-      creado: f.creadoEn.slice(0, 10),
+      creado: aFechaISO(new Date(f.creadoEn)),
     });
     estilizarFilaDatos(fila, columnas, indice);
   });
@@ -444,7 +445,7 @@ export async function exportarReporteSaldosAExcel(filas: ColaboradorConSaldo[], 
   const { workbook, hoja, logoId } = await crearLibroConEncabezado({
     nombreHoja: "Resumen",
     titulo: "Reporte de saldos de vacaciones",
-    subtitulo: `Filtro: ${filtroLabel} · Generado el ${formatearFechaLarga(new Date().toISOString().slice(0, 10))}`,
+    subtitulo: `Filtro: ${filtroLabel} · Generado el ${formatearFechaLarga(aFechaISO())}`,
     columnas,
   });
 
@@ -472,7 +473,7 @@ export async function exportarReporteSaldosAExcel(filas: ColaboradorConSaldo[], 
     }
   }
 
-  const fecha = new Date().toISOString().slice(0, 10);
+  const fecha = aFechaISO();
   await descargarWorkbook(workbook, `reporte-saldos-${slug(filtroLabel)}-${fecha}.xlsx`);
 }
 
@@ -495,7 +496,7 @@ export async function exportarReporteAusentismoAExcel(
     nombreHoja: "Ausentismo",
     titulo: "Reporte de ausentismo",
     subtitulo: `Periodo ${formatearFechaLarga(desde)} — ${formatearFechaLarga(hasta)} · Generado el ${formatearFechaLarga(
-      new Date().toISOString().slice(0, 10)
+      aFechaISO()
     )}`,
     columnas,
   });
@@ -530,7 +531,7 @@ export async function exportarReporteAjustesAExcel(filas: FilaReporteAjuste[], d
     nombreHoja: "Ajustes",
     titulo: "Auditoría de ajustes manuales",
     subtitulo: `Periodo ${formatearFechaLarga(desde)} — ${formatearFechaLarga(hasta)} · Generado el ${formatearFechaLarga(
-      new Date().toISOString().slice(0, 10)
+      aFechaISO()
     )}`,
     columnas,
   });

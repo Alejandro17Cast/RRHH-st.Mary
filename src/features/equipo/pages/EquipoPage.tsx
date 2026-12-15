@@ -18,7 +18,7 @@ import {
   type InfoArea,
   type Delegacion,
 } from "../api";
-import { formatDias } from "../../../utils/format";
+import { aFechaISO, formatDias, formatFecha } from "../../../utils/format";
 import "./EquipoPage.css";
 
 const DURACION_LABEL: Record<string, string> = {
@@ -189,7 +189,7 @@ export function EquipoPage() {
   }
 
   const hoy = new Date();
-  const hoyStr = hoy.toISOString().slice(0, 10);
+  const hoyStr = aFechaISO(hoy);
 
   const inicioSemana = new Date(hoy);
   inicioSemana.setDate(hoy.getDate() - hoy.getDay());
@@ -204,68 +204,65 @@ export function EquipoPage() {
     seSolapan(
       a.fechaInicio,
       a.fechaFin,
-      inicioSemana.toISOString().slice(0, 10),
-      finSemana.toISOString().slice(0, 10)
+      aFechaISO(inicioSemana),
+      aFechaISO(finSemana)
     )
   );
   const fueraMes = ausencias.filter((a) =>
-    seSolapan(a.fechaInicio, a.fechaFin, inicioMes.toISOString().slice(0, 10), finMes.toISOString().slice(0, 10))
+    seSolapan(a.fechaInicio, a.fechaFin, aFechaISO(inicioMes), aFechaISO(finMes))
   );
 
   return (
     <main className="equipo">
       <header className="equipo__header">
-        <span className="equipo__eyebrow">Encargado de área</span>
         <h1 className="equipo__titulo">Mi equipo</h1>
       </header>
 
       {error && <p role="alert" className="equipo__error">{error}</p>}
 
-      <nav className="equipo__tabs" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          data-icon="☰"
-          aria-selected={tab === "equipo"}
-          className={`equipo__tab ${tab === "equipo" ? "equipo__tab--activa" : ""}`}
-          onClick={() => setTab("equipo")}
-        >
-          Mi equipo
-        </button>
-        <button
-          type="button"
-          role="tab"
-          data-icon="▦"
-          aria-selected={tab === "calendario"}
-          className={`equipo__tab ${tab === "calendario" ? "equipo__tab--activa" : ""}`}
-          onClick={() => setTab("calendario")}
-        >
-          Calendario del área
-        </button>
-        {!esRRHH && (
+      <div className="equipo__tabs-wrap">
+        <nav className="equipo__tabs" role="tablist">
           <button
             type="button"
             role="tab"
-            data-icon="✓"
-            aria-selected={tab === "solicitudes"}
-            className={`equipo__tab ${tab === "solicitudes" ? "equipo__tab--activa" : ""}`}
-            onClick={() => setTab("solicitudes")}
+            aria-selected={tab === "equipo"}
+            className={`equipo__tab ${tab === "equipo" ? "equipo__tab--activa" : ""}`}
+            onClick={() => setTab("equipo")}
           >
-            Solicitudes pendientes
-            {pendientes.length > 0 && <span className="equipo__tab-contador">{pendientes.length}</span>}
+            Mi equipo
           </button>
-        )}
-        <button
-          type="button"
-          role="tab"
-          data-icon="⇄"
-          aria-selected={tab === "delegaciones"}
-          className={`equipo__tab ${tab === "delegaciones" ? "equipo__tab--activa" : ""}`}
-          onClick={() => setTab("delegaciones")}
-        >
-          Delegar aprobación
-        </button>
-      </nav>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "calendario"}
+            className={`equipo__tab ${tab === "calendario" ? "equipo__tab--activa" : ""}`}
+            onClick={() => setTab("calendario")}
+          >
+            Calendario del área
+          </button>
+          {!esRRHH && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "solicitudes"}
+              className={`equipo__tab ${tab === "solicitudes" ? "equipo__tab--activa" : ""}`}
+              onClick={() => setTab("solicitudes")}
+            >
+              Solicitudes pendientes
+              {pendientes.length > 0 && <span className="equipo__tab-contador">{pendientes.length}</span>}
+            </button>
+          )}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "delegaciones"}
+            className={`equipo__tab ${tab === "delegaciones" ? "equipo__tab--activa" : ""}`}
+            onClick={() => setTab("delegaciones")}
+          >
+            Delegar aprobación
+          </button>
+        </nav>
+      </div>
 
       {tab === "equipo" && (
         <section className="equipo__seccion">
@@ -332,8 +329,8 @@ export function EquipoPage() {
                 <ul>
                   {fueraSemana.map((a, i) => (
                     <li key={i}>
-                      {a.colaboradorNombre} ({new Date(a.fechaInicio).toLocaleDateString("es-NI")} -{" "}
-                      {new Date(a.fechaFin).toLocaleDateString("es-NI")})
+                      {a.colaboradorNombre} ({formatFecha(a.fechaInicio)} -{" "}
+                      {formatFecha(a.fechaFin)})
                     </li>
                   ))}
                 </ul>
@@ -348,8 +345,8 @@ export function EquipoPage() {
                 <ul>
                   {fueraMes.map((a, i) => (
                     <li key={i}>
-                      {a.colaboradorNombre} ({new Date(a.fechaInicio).toLocaleDateString("es-NI")} -{" "}
-                      {new Date(a.fechaFin).toLocaleDateString("es-NI")})
+                      {a.colaboradorNombre} ({formatFecha(a.fechaInicio)} -{" "}
+                      {formatFecha(a.fechaFin)})
                     </li>
                   ))}
                 </ul>
@@ -395,10 +392,8 @@ export function EquipoPage() {
                       <p className="equipo__solicitud-nombre">{s.colaboradorNombre}</p>
                       <p className="equipo__solicitud-detalle">
                         {s.tipo === "VACACIONES"
-                          ? `Vacaciones: ${new Date(s.fechaInicio!).toLocaleDateString("es-NI")} al ${new Date(
-                              s.fechaFin!
-                            ).toLocaleDateString("es-NI")} (${formatDias(s.diasSolicitados ?? 0)} días)`
-                          : `Permiso: ${new Date(s.fechaPermiso!).toLocaleDateString("es-NI")} · ${
+                          ? `Vacaciones: ${formatFecha(s.fechaInicio!)} al ${formatFecha(s.fechaFin!)} (${formatDias(s.diasSolicitados ?? 0)} días)`
+                          : `Permiso: ${formatFecha(s.fechaPermiso!)} · ${
                               DURACION_LABEL[s.duracion ?? ""] ?? s.duracion
                             }`}
                       </p>
@@ -506,8 +501,8 @@ export function EquipoPage() {
             <ul className="equipo__delegaciones-lista">
               {delegaciones.map((d) => (
                 <li key={d.id}>
-                  {d.delegadoNombre}: {new Date(d.fechaInicio).toLocaleDateString("es-NI")} -{" "}
-                  {new Date(d.fechaFin).toLocaleDateString("es-NI")}
+                  {d.delegadoNombre}: {formatFecha(d.fechaInicio)} -{" "}
+                  {formatFecha(d.fechaFin)}
                   <button type="button" onClick={() => handleEliminarDelegacion(d.id)}>
                     Eliminar
                   </button>

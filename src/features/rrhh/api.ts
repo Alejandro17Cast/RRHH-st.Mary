@@ -1,6 +1,7 @@
 import type { Solicitud } from "../formulario/api";
 import { supabase } from "../../lib/supabase";
 import { unoDeRelacion } from "../../utils/supabase-helpers";
+import { aFechaISO, formatDias } from "../../utils/format";
 import type { RolColaborador } from "../colaboradores/api";
 import { notificarDecisionSolicitud } from "../../lib/notificaciones";
 export type PanelGeneral = {
@@ -12,7 +13,7 @@ export type PanelGeneral = {
 };
 
 export async function obtenerPanelGeneral(): Promise<PanelGeneral> {
-  const hoy = new Date().toISOString().slice(0, 10);
+  const hoy = aFechaISO();
 
   const [colaboradoresRes, saldosRes, fueraHoyRes, pendientesRes] = await Promise.all([
     supabase.from("colaboradores").select("id, tipos_personal(nombre), areas(nombre)").eq("activo", true),
@@ -140,14 +141,38 @@ export async function rechazarSolicitudFinal(id: string, motivo: string) {
   void notificarDecisionSolicitud(id, { aprobada: false, quienDecide: "RRHH", motivoRechazo: motivo });
 }
 
+// Deshace un clic equivocado en "Aprobación final": regresa la solicitud a
+// como estaba antes (PENDIENTE o APROBADA_AREA, según de dónde venía) sin
+// reenviar la notificación de decisión que ya salió — esto es una corrección
+// silenciosa, no una nueva decisión.
+export async function revertirDecisionFinal(id: string, estadoAnterior: "PENDIENTE" | "APROBADA_AREA") {
+  const { error } = await supabase
+    .from("solicitudes")
+    .update({ estado: estadoAnterior, motivo_rechazo: null })
+    .eq("id", id);
+  if (error) throw error;
+}
+
 export async function registrarAjusteSaldo(colaboradorId: string, cantidad: number, motivo: string) {
-  const { error } = await supabase.from("movimientos_vacaciones").insert({
-    colaborador_id: colaboradorId,
-    tipo: "AJUSTE",
-    cantidad,
-    fecha: new Date().toISOString().slice(0, 10),
-    descripcion: motivo,
-  });
+  const { data, error } = await supabase
+    .from("movimientos_vacaciones")
+    .insert({
+      colaborador_id: colaboradorId,
+      tipo: "AJUSTE",
+      cantidad,
+      fecha: aFechaISO(),
+      descripcion: motivo,
+    })
+    .select("id")
+    .single();
+  if (error) throw error;
+  return data.id as string;
+}
+
+/** Deshace uno o más movimientos de vacaciones por id (ajustes o el devengo de un cierre mensual). */
+export async function eliminarMovimientosVacaciones(ids: string[]) {
+  if (ids.length === 0) return;
+  const { error } = await supabase.from("movimientos_vacaciones").delete().in("id", ids);
   if (error) throw error;
 }
 
@@ -195,6 +220,44 @@ export async function crearSolicitudSubsidio(input: {
   if (error) throw error;
 }
 
+/** Elimina por completo un subsidio (a diferencia de "Cancelar", que solo cambia el estado). */
+export async function eliminarSolicitudSubsidio(id: string) {
+  const { error } = await supabase.from("solicitudes").delete().eq("id", id).eq("tipo", "SUBSIDIO");
+  if (error) throw error;
+}
+
+/** Recrea un subsidio eliminado (para el botón "Deshacer") con los mismos datos que tenía. */
+export async function restaurarSolicitudSubsidio(datos: {
+  colaboradorId: string;
+  estado: string;
+  fechaInicio: string | null;
+  fechaFin: string | null;
+  constanciaRecibida: boolean;
+  observaciones: string | null;
+}) {
+  const { error } = await supabase.from("solicitudes").insert({
+    colaborador_id: datos.colaboradorId,
+    tipo: "SUBSIDIO",
+    estado: datos.estado,
+    fecha_inicio: datos.fechaInicio,
+    fecha_fin: datos.fechaFin,
+    constancia_recibida: datos.constanciaRecibida,
+    observaciones: datos.observaciones,
+  });
+  if (error) throw error;
+}
+
+// Cuando el colaborador entrega tarde la constancia del INSS (o se registró
+// el subsidio sin ella), RRHH necesita poder marcarla como recibida después
+// sin tener que borrar y volver a crear el subsidio.
+export async function actualizarConstanciaSubsidio(id: string, constanciaRecibida: boolean) {
+  const { error } = await supabase
+    .from("solicitudes")
+    .update({ constancia_recibida: constanciaRecibida })
+    .eq("id", id);
+  if (error) throw error;
+}
+
 /** Días calendario inclusivos del período — un subsidio INSS no excluye fines de semana ni feriados. */
 export function diasSubsidio(fechaInicio: string | null, fechaFin: string | null): number {
   if (!fechaInicio || !fechaFin) return 0;
@@ -204,8 +267,151 @@ export function diasSubsidio(fechaInicio: string | null, fechaFin: string | null
 
 export function estaVigenteSubsidio(fechaFin: string | null): boolean {
   if (!fechaFin) return false;
-  const hoy = new Date().toISOString().slice(0, 10);
+  const hoy = aFechaISO();
   return fechaFin >= hoy;
+}
+
+// --- Cierre mensual de vacaciones (devengo) ---
+//
+// Cada colaborador devenga diasPorAnio/12 al mes. Si tuvo subsidio (reposo
+// médico INSS) dentro de ese mes, esos días no se trabajan ni se pagan como
+// vacaciones, así que el devengo se reduce proporcionalmente: el devengo
+// mensual entre 30 (días de un mes "estándar"), multiplicado por los días de
+// subsidio que caen dentro del mes que se está cerrando. P. ej., un
+// administrativo (2.5 días/mes) con 6 días de subsidio en el mes descuenta
+// (2.5/30)*6.
+function ultimoDiaDelMes(anio: number, mes: number): number {
+  return new Date(anio, mes, 0).getDate();
+}
+
+function fechaISO(anio: number, mes: number, dia: number): string {
+  return `${anio}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+}
+
+/** Días del período de subsidio que caen dentro del mes dado (intersección de rangos). */
+export function diasSubsidioEnMes(fechaInicio: string, fechaFin: string, anio: number, mes: number): number {
+  const inicioMes = fechaISO(anio, mes, 1);
+  const finMes = fechaISO(anio, mes, ultimoDiaDelMes(anio, mes));
+
+  const desde = fechaInicio > inicioMes ? fechaInicio : inicioMes;
+  const hasta = fechaFin < finMes ? fechaFin : finMes;
+  if (hasta < desde) return 0;
+
+  const ms = new Date(hasta).getTime() - new Date(desde).getTime();
+  return Math.round(ms / (1000 * 60 * 60 * 24)) + 1;
+}
+
+export type FilaCierreMensual = {
+  colaboradorId: string;
+  codigo: string;
+  nombre: string;
+  diasPorAnio: number;
+  devengoBase: number;
+  diasSubsidio: number;
+  descuentoSubsidio: number;
+  devengoNeto: number;
+  yaCerrado: boolean;
+};
+
+/** Calcula, sin guardar nada, el devengo neto de cada colaborador activo para el mes dado. */
+export async function calcularCierreMensual(anio: number, mes: number): Promise<FilaCierreMensual[]> {
+  const inicioMes = fechaISO(anio, mes, 1);
+  const finMes = fechaISO(anio, mes, ultimoDiaDelMes(anio, mes));
+
+  const [colaboradoresRes, subsidiosRes, devengosRes] = await Promise.all([
+    supabase
+      .from("colaboradores")
+      .select("id, codigo, nombre, tipos_personal(dias_por_anio)")
+      .eq("activo", true)
+      .order("nombre"),
+    supabase
+      .from("solicitudes")
+      .select("colaborador_id, fecha_inicio, fecha_fin")
+      .eq("tipo", "SUBSIDIO")
+      .eq("estado", "APROBADA")
+      .lte("fecha_inicio", finMes)
+      .gte("fecha_fin", inicioMes),
+    supabase
+      .from("movimientos_vacaciones")
+      .select("colaborador_id")
+      .eq("tipo", "DEVENGO")
+      .gte("fecha", inicioMes)
+      .lte("fecha", finMes),
+  ]);
+
+  if (colaboradoresRes.error) throw colaboradoresRes.error;
+  if (subsidiosRes.error) throw subsidiosRes.error;
+  if (devengosRes.error) throw devengosRes.error;
+
+  const subsidiosPorColaborador = new Map<string, { fecha_inicio: string; fecha_fin: string }[]>();
+  for (const s of subsidiosRes.data ?? []) {
+    if (!s.fecha_inicio || !s.fecha_fin) continue;
+    const lista = subsidiosPorColaborador.get(s.colaborador_id) ?? [];
+    lista.push({ fecha_inicio: s.fecha_inicio, fecha_fin: s.fecha_fin });
+    subsidiosPorColaborador.set(s.colaborador_id, lista);
+  }
+
+  const yaCerrados = new Set((devengosRes.data ?? []).map((d) => d.colaborador_id));
+
+  return (colaboradoresRes.data ?? []).map((c) => {
+    const tipoPersonal = unoDeRelacion(
+      c.tipos_personal as { dias_por_anio: number } | { dias_por_anio: number }[] | null
+    );
+    const diasPorAnio = tipoPersonal?.dias_por_anio ?? 0;
+    const devengoBase = diasPorAnio / 12;
+
+    const diasSubsidio = (subsidiosPorColaborador.get(c.id) ?? []).reduce(
+      (acc, s) => acc + diasSubsidioEnMes(s.fecha_inicio, s.fecha_fin, anio, mes),
+      0
+    );
+
+    const descuentoSubsidio = (devengoBase / 30) * diasSubsidio;
+    const devengoNeto = Math.max(0, devengoBase - descuentoSubsidio);
+
+    return {
+      colaboradorId: c.id,
+      codigo: c.codigo,
+      nombre: c.nombre,
+      diasPorAnio,
+      devengoBase: Math.round(devengoBase * 100) / 100,
+      diasSubsidio,
+      descuentoSubsidio: Math.round(descuentoSubsidio * 100) / 100,
+      devengoNeto: Math.round(devengoNeto * 100) / 100,
+      yaCerrado: yaCerrados.has(c.id),
+    };
+  });
+}
+
+/** Inserta el movimiento DEVENGO del mes para los colaboradores que aún no tengan uno. Devuelve cuántos se registraron. */
+/** Ejecuta el cierre y devuelve los ids insertados (para poder deshacerlo) y cuántos colaboradores se cerraron. */
+export async function ejecutarCierreMensual(
+  anio: number,
+  mes: number,
+  filas: FilaCierreMensual[]
+): Promise<{ cantidad: number; ids: string[] }> {
+  const pendientes = filas.filter((f) => !f.yaCerrado);
+  if (pendientes.length === 0) return { cantidad: 0, ids: [] };
+
+  const fecha = fechaISO(anio, mes, ultimoDiaDelMes(anio, mes));
+
+  const { data, error } = await supabase
+    .from("movimientos_vacaciones")
+    .insert(
+      pendientes.map((f) => ({
+        colaborador_id: f.colaboradorId,
+        tipo: "DEVENGO",
+        cantidad: f.devengoNeto,
+        fecha,
+        descripcion:
+          f.diasSubsidio > 0
+            ? `Devengo del mes (${f.diasSubsidio} día(s) de subsidio descontado(s), -${formatDias(f.descuentoSubsidio)})`
+            : "Devengo del mes",
+      }))
+    )
+    .select("id");
+
+  if (error) throw error;
+  return { cantidad: pendientes.length, ids: (data ?? []).map((d) => d.id as string) };
 }
 
 export type AusenciaColegio = {
@@ -406,6 +612,7 @@ export async function eliminarNotaInterna(id: string) {
 // objeto directo a `imprimirSolicitud` sin adaptador; solo se le agregan los
 // datos de despliegue (nombre, área, cargo, jefe) que viven en `colaboradores`.
 export type SolicitudCompleta = Solicitud & {
+  colaborador_id: string;
   colaboradorNombre: string;
   areaNombre: string;
   cargo: string | null;
@@ -531,4 +738,54 @@ export async function obtenerRevisionEvaluaciones(
     evaluacionEncargadoId: encargadoPorEvaluado.get(c.id) ?? null,
     evaluacionJefeId: jefePorEvaluador.get(c.id) ?? null,
   }));
+}
+
+// ---------------------------------------------------------------------------
+// Evaluaciones de un colaborador puntual (pestaña "Detalle" de Colaboradores)
+// ---------------------------------------------------------------------------
+
+export type FilaEvaluacionColaborador = {
+  periodoId: string;
+  periodoNombre: string;
+  autoevaluacionId: string | null;
+  evaluacionEncargadoId: string | null;
+  /** La que ESTE colaborador hizo sobre su propio jefe — confidencial, solo RRHH la ve. */
+  evaluacionJefeId: string | null;
+};
+
+export async function obtenerEvaluacionesDeColaborador(colaboradorId: string): Promise<FilaEvaluacionColaborador[]> {
+  const [periodosRes, respuestasRes] = await Promise.all([
+    supabase.from("periodos_evaluacion").select("id, nombre").order("fecha_inicio", { ascending: false }),
+    supabase
+      .from("respuestas_evaluacion")
+      .select("id, periodo_id, colaborador_evaluado_id, colaborador_evaluador_id, formularios_evaluacion(modo)")
+      .or(`colaborador_evaluado_id.eq.${colaboradorId},colaborador_evaluador_id.eq.${colaboradorId}`),
+  ]);
+
+  if (periodosRes.error) throw periodosRes.error;
+  if (respuestasRes.error) throw respuestasRes.error;
+
+  const porPeriodo = new Map<string, { auto: string | null; encargado: string | null; jefe: string | null }>();
+
+  for (const r of respuestasRes.data ?? []) {
+    const modo = unoDeRelacion(r.formularios_evaluacion as { modo: string } | { modo: string }[] | null)?.modo;
+    const entrada = porPeriodo.get(r.periodo_id) ?? { auto: null, encargado: null, jefe: null };
+    if (modo === "AUTOEVALUACION" && r.colaborador_evaluado_id === colaboradorId) entrada.auto = r.id;
+    if (modo === "EVALUACION_ENCARGADO" && r.colaborador_evaluado_id === colaboradorId) entrada.encargado = r.id;
+    if (modo === "EVALUACION_JEFE" && r.colaborador_evaluador_id === colaboradorId) entrada.jefe = r.id;
+    porPeriodo.set(r.periodo_id, entrada);
+  }
+
+  return (periodosRes.data ?? [])
+    .filter((p) => porPeriodo.has(p.id))
+    .map((p) => {
+      const e = porPeriodo.get(p.id)!;
+      return {
+        periodoId: p.id,
+        periodoNombre: p.nombre,
+        autoevaluacionId: e.auto,
+        evaluacionEncargadoId: e.encargado,
+        evaluacionJefeId: e.jefe,
+      };
+    });
 }

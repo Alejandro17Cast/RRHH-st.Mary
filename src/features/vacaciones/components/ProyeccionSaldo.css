@@ -1,7 +1,8 @@
 .proyeccion {
-  background: white;
-  border: 1px solid var(--border);
-  border-radius: 1rem;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
   padding: 1.25rem;
   display: flex;
   flex-direction: column;

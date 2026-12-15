@@ -1,5 +1,4 @@
 /* src/features/vacaciones/pages/VacacionesPage.css */
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 /* ==========================================================================
    VacacionesPage — dashboard limpio estilo "SaaS card UI"
@@ -9,26 +8,26 @@
    ========================================================================== */
 
 .vacaciones {
-  --v-navy: var(--stm-navy, #123b6d);
-  --v-green: var(--stm-green, #1f8a4c);
+  --v-navy: var(--stm-navy);
+  --v-green: var(--stm-green);
 
-  --v-bg: var(--background, #f2f3f7);
-  --v-card: #ffffff;
-  --v-border: #edeef2;
-  --v-text: #14181f;
-  --v-muted: #868c98;
+  --v-bg: var(--background);
+  --v-card: var(--card);
+  --v-border: var(--card-border);
+  --v-text: var(--card-text);
+  --v-muted: var(--card-muted);
 
   --v-green-soft: color-mix(in srgb, var(--v-green) 14%, white);
   --v-navy-soft: color-mix(in srgb, var(--v-navy) 12%, white);
-  --v-amber-ink: #92650a;
-  --v-amber-soft: #fbedd3;
-  --v-rose-ink: #a1322a;
-  --v-rose-soft: #fbe3e1;
+  --v-amber-ink: var(--amber-ink);
+  --v-amber-soft: var(--amber-soft);
+  --v-rose-ink: var(--rose-ink);
+  --v-rose-soft: var(--rose-soft);
 
-  --v-radius-lg: 1.25rem;
-  --v-radius-md: 0.9rem;
-  --v-radius-pill: 999px;
-  --v-shadow: 0 1px 2px rgba(20, 24, 31, 0.04), 0 14px 32px -12px rgba(20, 24, 31, 0.14);
+  --v-radius-lg: var(--radius-lg);
+  --v-radius-md: var(--radius-md);
+  --v-radius-pill: var(--radius-pill);
+  --v-shadow: var(--shadow-card);
 
   font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
   color: var(--v-text);

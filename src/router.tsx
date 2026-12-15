@@ -15,8 +15,11 @@ import { ReconocimientosPage } from "./features/reconocimientos/pages/Reconocimi
 import { ColaboradoresPage } from "./features/colaboradores/pages/ColaboradoresPage";
 import { ReportesPage } from "./features/reportes/pages/ReportesPage";
 import { MiCuentaPage } from "./features/cuenta/pages/MiCuentaPage";
-import { AsistenciaPage } from "./features/asistencia/pages/AsistenciaPage";
+// Asistencia desactivada temporalmente a pedido de RRHH (código intacto en
+// src/features/asistencia, solo se quitó del router y del menú).
+// import { AsistenciaPage } from "./features/asistencia/pages/AsistenciaPage";
 import { EvaluacionPage } from "./features/evaluacion/pages/EvaluacionPage";
+import { ReglamentoPage } from "./features/reglamento/pages/ReglamentoPage";
 
 export function AppRouter() {
   return (
@@ -58,14 +61,7 @@ export function AppRouter() {
             </ProtectedRoute>
           }
         />
-        <Route
-          path="/asistencia"
-          element={
-            <ProtectedRoute roles={["RRHH"]}>
-              <AsistenciaPage />
-            </ProtectedRoute>
-          }
-        />
+        {/* Asistencia desactivada temporalmente — ver nota junto al import. */}
         <Route
           path="/configuracion"
           element={
@@ -99,6 +95,7 @@ export function AppRouter() {
           }
         />
         <Route path="/reconocimientos" element={<ReconocimientosPage />} />
+        <Route path="/reglamento" element={<ReglamentoPage />} />
         <Route path="/mi-cuenta" element={<MiCuentaPage />} />
         
         

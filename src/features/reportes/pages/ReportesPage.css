@@ -1,35 +1,34 @@
 /* src/features/reportes/pages/ReportesPage.css */
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 /* ==========================================================================
    ReportesPage — misma línea visual que RRHH/Colaboradores/Configuración.
    ========================================================================== */
 
 .reportes {
-  --rp-navy: var(--stm-navy, #123b6d);
-  --rp-green: var(--stm-green, #1f8a4c);
+  --rp-navy: var(--stm-navy);
+  --rp-green: var(--stm-green);
 
-  --rp-bg: var(--background, #f2f3f7);
-  --rp-card: #ffffff;
-  --rp-border: #edeef2;
-  --rp-text: #14181f;
-  --rp-muted: #868c98;
+  --rp-bg: var(--background);
+  --rp-card: var(--card);
+  --rp-border: var(--card-border);
+  --rp-text: var(--card-text);
+  --rp-muted: var(--card-muted);
 
-  --rp-amber-ink: #92650a;
-  --rp-amber-soft: #fbedd3;
-  --rp-indigo-ink: #3730a3;
-  --rp-indigo-soft: #e0e7ff;
-  --rp-rose-ink: #a1322a;
-  --rp-rose-soft: #fbe3e1;
-  --rp-grey-ink: #374151;
-  --rp-grey-soft: #e5e7eb;
-  --rp-cyan-ink: #155e75;
-  --rp-cyan-soft: #cffafe;
+  --rp-amber-ink: var(--amber-ink);
+  --rp-amber-soft: var(--amber-soft);
+  --rp-indigo-ink: var(--indigo-ink);
+  --rp-indigo-soft: var(--indigo-soft);
+  --rp-rose-ink: var(--rose-ink);
+  --rp-rose-soft: var(--rose-soft);
+  --rp-grey-ink: var(--grey-ink);
+  --rp-grey-soft: var(--grey-soft);
+  --rp-cyan-ink: var(--cyan-ink);
+  --rp-cyan-soft: var(--cyan-soft);
 
-  --rp-radius-lg: 1.25rem;
-  --rp-radius-md: 0.9rem;
-  --rp-radius-pill: 999px;
-  --rp-shadow: 0 1px 2px rgba(20, 24, 31, 0.04), 0 14px 32px -12px rgba(20, 24, 31, 0.14);
+  --rp-radius-lg: var(--radius-lg);
+  --rp-radius-md: var(--radius-md);
+  --rp-radius-pill: var(--radius-pill);
+  --rp-shadow: var(--shadow-card);
 
   font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
   color: var(--rp-text);

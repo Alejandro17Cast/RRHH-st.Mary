@@ -12,6 +12,7 @@ import {
 import { obtenerFeriados, type Feriado } from "../../configuracion/api";
 import { obtenerFeriadosFijos } from "../../../utils/feriadosFijos";
 import { obtenerSemanaSanta } from "../../../utils/semanaSanta";
+import { aFechaISO } from "../../../utils/format";
 import "./DashboardPage.css";
 
 const PALETA_COLORES = ["#fef3c7", "#dcfce7", "#dbeafe", "#fce7f3", "#ede9fe", "#ffe4e0"];
@@ -65,7 +66,7 @@ function calcularRacha(fechasConActividad: Set<string>): number {
   let racha = 0;
   const cursor = new Date();
   while (racha < 365) {
-    const iso = cursor.toISOString().slice(0, 10);
+    const iso = aFechaISO(cursor);
     if (!fechasConActividad.has(iso)) break;
     racha += 1;
     cursor.setDate(cursor.getDate() - 1);
@@ -134,7 +135,7 @@ export function DashboardPage() {
     }
   }
 
-  const hoyIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const hoyIso = useMemo(() => aFechaISO(), []);
 
   const fechaLarga = capitalizar(
     new Date().toLocaleDateString("es-NI", { weekday: "long", day: "numeric", month: "long" })
@@ -169,12 +170,12 @@ export function DashboardPage() {
 
   // --- Estadísticas rápidas ---
   const reconocimientosEsteMes = useMemo(
-    () => muro.filter((r) => r.creadoEn.slice(0, 7) === hoyIso.slice(0, 7)).length,
+    () => muro.filter((r) => aFechaISO(new Date(r.creadoEn)).slice(0, 7) === hoyIso.slice(0, 7)).length,
     [muro, hoyIso]
   );
 
   const racha = useMemo(() => {
-    const fechas = new Set(muro.map((r) => r.creadoEn.slice(0, 10)));
+    const fechas = new Set(muro.map((r) => aFechaISO(new Date(r.creadoEn))));
     return calcularRacha(fechas);
   }, [muro]);
 

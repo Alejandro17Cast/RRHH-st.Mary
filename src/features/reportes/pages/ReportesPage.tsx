@@ -21,7 +21,7 @@ import {
 } from "../../colaboradores/api";
 import type { TipoSolicitud, EstadoSolicitud } from "../../formulario/api";
 import { diasSubsidio } from "../../rrhh/api";
-import { formatDias } from "../../../utils/format";
+import { aFechaISO, formatDias, formatFecha } from "../../../utils/format";
 import "./ReportesPage.css";
 
 type Tab = "solicitudes" | "saldos" | "ausentismo" | "ajustes";
@@ -55,11 +55,11 @@ function extraerMensaje(err: unknown, fallback: string): string {
 
 function primerDiaDelMes(): string {
   const hoy = new Date();
-  return new Date(hoy.getFullYear(), hoy.getMonth(), 1).toISOString().slice(0, 10);
+  return aFechaISO(new Date(hoy.getFullYear(), hoy.getMonth(), 1));
 }
 
 function hoyISO(): string {
-  return new Date().toISOString().slice(0, 10);
+  return aFechaISO();
 }
 
 function GraficoBarras({
@@ -510,10 +510,8 @@ async function exportarSaldos() {
                           <td>{TIPO_LABEL[f.tipo]}</td>
                           <td>
                             {f.tipo === "VACACIONES" || f.tipo === "SUBSIDIO"
-                              ? `${new Date(f.fechaInicio!).toLocaleDateString("es-NI")} - ${new Date(
-                                  f.fechaFin!
-                                ).toLocaleDateString("es-NI")}`
-                              : new Date(f.fechaPermiso!).toLocaleDateString("es-NI")}
+                              ? `${formatFecha(f.fechaInicio!)} - ${formatFecha(f.fechaFin!)}`
+                              : formatFecha(f.fechaPermiso!)}
                           </td>
                           <td>
                             {f.tipo === "SUBSIDIO"
@@ -905,7 +903,7 @@ async function exportarSaldos() {
                         <tr key={f.id}>
                           <td>{f.colaboradorNombre}</td>
                           <td>{f.areaNombre}</td>
-                          <td>{new Date(f.fecha).toLocaleDateString("es-NI")}</td>
+                          <td>{formatFecha(f.fecha)}</td>
                           <td className={f.cantidad < 0 ? "reportes__saldo-negativo" : ""}>
                             {formatDias(f.cantidad)}
                           </td>

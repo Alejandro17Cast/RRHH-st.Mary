@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import type { ColaboradorConSaldo } from "../colaboradores/api";
+import { aFechaISO } from "../../utils/format";
 function slug(texto: string) {
   return texto
     .toLowerCase()
@@ -47,7 +48,7 @@ export async function exportarColaboradoresAExcel(
 
   const url = URL.createObjectURL(blob);
   const enlace = document.createElement("a");
-  const fecha = new Date().toISOString().slice(0, 10);
+  const fecha = aFechaISO();
   enlace.href = url;
   enlace.download = `saldos-vacaciones-${slug(nombreArea)}-${fecha}.xlsx`;
   enlace.click();

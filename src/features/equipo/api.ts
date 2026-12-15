@@ -1,6 +1,7 @@
 import { supabase } from "../../lib/supabase";
 import { unoDeRelacion } from "../../utils/supabase-helpers";
 import { notificarDecisionSolicitud } from "../../lib/notificaciones";
+import { aFechaISO } from "../../utils/format";
 
 export type MiembroEquipo = {
   id: string;
@@ -25,7 +26,7 @@ export async function obtenerMiEquipo(miId: string): Promise<MiembroEquipo[]> {
 
   if (errorYo) throw errorYo;
 
-  const hoy = new Date().toISOString().slice(0, 10);
+  const hoy = aFechaISO();
   const { data: delegacionesActivas, error: errorDeleg } = await supabase
     .from("delegaciones_aprobacion")
     .select("areas(nombre)")

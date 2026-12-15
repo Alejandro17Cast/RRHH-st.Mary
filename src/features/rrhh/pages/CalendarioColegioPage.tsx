@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { obtenerVacacionesAprobadasColegio, type AusenciaColegio } from "../api";
+import { aFechaISO, formatFecha } from "../../../utils/format";
 import "./CalendarioColegioPage.css";
 
 function seSolapan(aInicio: string, aFin: string, bInicio: string, bFin: string) {
@@ -49,7 +50,7 @@ export function CalendarioColegioPage() {
   }
 
   const hoy = new Date();
-  const hoyStr = hoy.toISOString().slice(0, 10);
+  const hoyStr = aFechaISO(hoy);
 
   const inicioSemana = new Date(hoy);
   inicioSemana.setDate(hoy.getDate() - hoy.getDay());
@@ -64,12 +65,12 @@ export function CalendarioColegioPage() {
     seSolapan(
       a.fechaInicio,
       a.fechaFin,
-      inicioSemana.toISOString().slice(0, 10),
-      finSemana.toISOString().slice(0, 10)
+      aFechaISO(inicioSemana),
+      aFechaISO(finSemana)
     )
   );
   const fueraMes = filtradas.filter((a) =>
-    seSolapan(a.fechaInicio, a.fechaFin, inicioMes.toISOString().slice(0, 10), finMes.toISOString().slice(0, 10))
+    seSolapan(a.fechaInicio, a.fechaFin, aFechaISO(inicioMes), aFechaISO(finMes))
   );
 
   return (
@@ -120,8 +121,8 @@ export function CalendarioColegioPage() {
               {fueraSemana.map((a, i) => (
                 <li key={i}>
                   {a.colaboradorNombre} <span>· {a.areaNombre}</span> (
-                  {new Date(a.fechaInicio).toLocaleDateString("es-NI")} -{" "}
-                  {new Date(a.fechaFin).toLocaleDateString("es-NI")})
+                  {formatFecha(a.fechaInicio)} -{" "}
+                  {formatFecha(a.fechaFin)})
                 </li>
               ))}
             </ul>
@@ -137,8 +138,8 @@ export function CalendarioColegioPage() {
               {fueraMes.map((a, i) => (
                 <li key={i}>
                   {a.colaboradorNombre} <span>· {a.areaNombre}</span> (
-                  {new Date(a.fechaInicio).toLocaleDateString("es-NI")} -{" "}
-                  {new Date(a.fechaFin).toLocaleDateString("es-NI")})
+                  {formatFecha(a.fechaInicio)} -{" "}
+                  {formatFecha(a.fechaFin)})
                 </li>
               ))}
             </ul>

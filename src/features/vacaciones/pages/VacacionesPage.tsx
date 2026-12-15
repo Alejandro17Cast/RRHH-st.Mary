@@ -10,7 +10,7 @@ import {
   type Notificacion,
 } from "../api";
 import { obtenerFeriados } from "../../configuracion/api";
-import { formatDias } from "../../../utils/format";
+import { formatDias, formatFecha } from "../../../utils/format";
 import { ResumenSaldo } from "../components/ResumenSaldo";
 import { ProyeccionSaldo } from "../components/ProyeccionSaldo";
 import { CalendarioPersonal } from "../components/CalendarioPersonal";
@@ -110,7 +110,7 @@ export function VacacionesPage() {
                 <tbody>
                   {movimientos.map((m) => (
                     <tr key={m.id}>
-                      <td data-label="Fecha">{new Date(m.fecha).toLocaleDateString("es-NI")}</td>
+                      <td data-label="Fecha">{formatFecha(m.fecha)}</td>
                       <td data-label="Tipo">{TIPO_LABEL[m.tipo]}</td>
                       <td data-label="Días" className={m.cantidad < 0 ? "vacaciones__cantidad--negativa" : ""}>
                         {m.cantidad > 0 ? "+" : ""}

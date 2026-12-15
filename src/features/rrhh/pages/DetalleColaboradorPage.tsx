@@ -15,7 +15,15 @@ import {
   type CambioHistorial,
   type NotaInterna,
 } from "../api";
-import { formatDias } from "../../../utils/format";
+import { formatDias, formatFecha } from "../../../utils/format";
+import {
+  IconoFlechaIzquierda,
+  IconoNota,
+  IconoHistorial,
+  IconoSolicitudes,
+  IconoCalendario,
+  IconoVacio,
+} from "../../../components/iconos";
 import "./DetalleColaboradorPage.css";
 
 const TIPO_LABEL: Record<string, string> = { VACACIONES: "Vacaciones", PERMISO: "Permiso", SUBSIDIO: "Subsidio" };
@@ -111,17 +119,37 @@ export function DetalleColaboradorPage() {
   }
 
   if (error || !detalle) {
-    return <p role="alert">{error || "No se encontró este colaborador."}</p>;
+    return (
+      <p role="alert" className="detalle-colaborador__error">
+        {error || "No se encontró este colaborador."}
+      </p>
+    );
   }
 
   return (
     <main className="detalle-colaborador">
       <Link to="/rrhh" className="detalle-colaborador__volver">
-        ← Volver al panel de RRHH
+        <IconoFlechaIzquierda /> Volver al panel de RRHH
       </Link>
 
-      <section className="detalle-colaborador__seccion">
-        <h1 className="detalle-colaborador__titulo">{detalle.nombre}</h1>
+      <section className="detalle-colaborador__seccion detalle-colaborador__hero">
+        <div className="detalle-colaborador__avatar">{detalle.nombre.charAt(0).toUpperCase()}</div>
+        <div className="detalle-colaborador__hero-texto">
+          <div className="detalle-colaborador__hero-titulo">
+            <h1 className="detalle-colaborador__titulo">{detalle.nombre}</h1>
+            <span
+              className={`detalle-colaborador__badge ${
+                detalle.activo ? "detalle-colaborador__badge--activo" : "detalle-colaborador__badge--inactivo"
+              }`}
+            >
+              {detalle.activo ? "Activo" : "Inactivo"}
+            </span>
+          </div>
+          <p className="detalle-colaborador__hero-sub">
+            {detalle.cargo ?? "Sin cargo asignado"} · {detalle.areaNombre}
+          </p>
+        </div>
+
         <div className="detalle-colaborador__ficha">
           <div>
             <span className="detalle-colaborador__etiqueta">Código</span>
@@ -132,24 +160,12 @@ export function DetalleColaboradorPage() {
             <span>{detalle.correo}</span>
           </div>
           <div>
-            <span className="detalle-colaborador__etiqueta">Cargo</span>
-            <span>{detalle.cargo ?? "—"}</span>
-          </div>
-          <div>
-            <span className="detalle-colaborador__etiqueta">Área</span>
-            <span>{detalle.areaNombre}</span>
-          </div>
-          <div>
             <span className="detalle-colaborador__etiqueta">Tipo de personal</span>
             <span>{detalle.tipoPersonalNombre}</span>
           </div>
           <div>
             <span className="detalle-colaborador__etiqueta">Responsable inmediato</span>
             <span>{detalle.jefeNombre ?? "—"}</span>
-          </div>
-          <div>
-            <span className="detalle-colaborador__etiqueta">Estado</span>
-            <span>{detalle.activo ? "Activo" : "Inactivo"}</span>
           </div>
           <div className="detalle-colaborador__saldo">
             <span className="detalle-colaborador__etiqueta">Saldo actual</span>
@@ -161,7 +177,10 @@ export function DetalleColaboradorPage() {
       </section>
 
       <section className="detalle-colaborador__seccion">
-        <h2>Notas internas (solo visibles para RRHH)</h2>
+        <div className="detalle-colaborador__encabezado">
+          <span className="detalle-colaborador__icono"><IconoNota /></span>
+          <h2>Notas internas (solo visibles para RRHH)</h2>
+        </div>
 
         <form className="detalle-colaborador__nota-form" onSubmit={handleAgregarNota}>
           <textarea
@@ -176,7 +195,10 @@ export function DetalleColaboradorPage() {
         </form>
 
         {notas.length === 0 ? (
-          <p className="detalle-colaborador__vacio">No hay notas registradas.</p>
+          <div className="detalle-colaborador__vacio">
+            <IconoVacio />
+            <p>No hay notas registradas.</p>
+          </div>
         ) : (
           <ul className="detalle-colaborador__notas">
             {notas.map((n) => (
@@ -197,9 +219,15 @@ export function DetalleColaboradorPage() {
       </section>
 
       <section className="detalle-colaborador__seccion">
-        <h2>Historial de cambios</h2>
+        <div className="detalle-colaborador__encabezado">
+          <span className="detalle-colaborador__icono"><IconoHistorial /></span>
+          <h2>Historial de cambios</h2>
+        </div>
         {cambios.length === 0 ? (
-          <p className="detalle-colaborador__vacio">No tiene cambios de área o rol registrados.</p>
+          <div className="detalle-colaborador__vacio">
+            <IconoVacio />
+            <p>No tiene cambios de área o rol registrados.</p>
+          </div>
         ) : (
           <div className="detalle-colaborador__tabla-wrap">
             <table className="detalle-colaborador__tabla">
@@ -214,10 +242,10 @@ export function DetalleColaboradorPage() {
               <tbody>
                 {cambios.map((c) => (
                   <tr key={c.id}>
-                    <td>{new Date(c.cambiadoEn).toLocaleString("es-NI")}</td>
-                    <td>{CAMPO_LABEL[c.campo]}</td>
-                    <td>{etiquetaValor(c.campo, c.valorAnterior)}</td>
-                    <td>{etiquetaValor(c.campo, c.valorNuevo)}</td>
+                    <td data-label="Fecha y hora">{new Date(c.cambiadoEn).toLocaleString("es-NI")}</td>
+                    <td data-label="Campo">{CAMPO_LABEL[c.campo]}</td>
+                    <td data-label="Antes">{etiquetaValor(c.campo, c.valorAnterior)}</td>
+                    <td data-label="Después">{etiquetaValor(c.campo, c.valorNuevo)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -227,9 +255,15 @@ export function DetalleColaboradorPage() {
       </section>
 
       <section className="detalle-colaborador__seccion">
-        <h2>Historial de solicitudes</h2>
+        <div className="detalle-colaborador__encabezado">
+          <span className="detalle-colaborador__icono"><IconoSolicitudes /></span>
+          <h2>Historial de solicitudes</h2>
+        </div>
         {solicitudes.length === 0 ? (
-          <p className="detalle-colaborador__vacio">No tiene solicitudes registradas.</p>
+          <div className="detalle-colaborador__vacio">
+            <IconoVacio />
+            <p>No tiene solicitudes registradas.</p>
+          </div>
         ) : (
           <div className="detalle-colaborador__tabla-wrap">
             <table className="detalle-colaborador__tabla">
@@ -244,19 +278,17 @@ export function DetalleColaboradorPage() {
               <tbody>
                 {solicitudes.map((s) => (
                   <tr key={s.id}>
-                    <td>{TIPO_LABEL[s.tipo] ?? s.tipo}</td>
-                    <td>
+                    <td data-label="Tipo">{TIPO_LABEL[s.tipo] ?? s.tipo}</td>
+                    <td data-label="Fecha(s)">
                       {s.tipo === "VACACIONES" || s.tipo === "SUBSIDIO"
-                        ? `${new Date(s.fechaInicio!).toLocaleDateString("es-NI")} - ${new Date(
-                            s.fechaFin!
-                          ).toLocaleDateString("es-NI")}` +
+                        ? `${formatFecha(s.fechaInicio!)} - ${formatFecha(s.fechaFin!)}` +
                           (s.tipo === "SUBSIDIO"
                             ? ` (${formatDias(diasSubsidio(s.fechaInicio, s.fechaFin))} días)`
                             : "")
-                        : new Date(s.fechaPermiso!).toLocaleDateString("es-NI")}
+                        : formatFecha(s.fechaPermiso!)}
                     </td>
-                    <td>{s.estado}</td>
-                    <td>{s.motivoRechazo ?? "—"}</td>
+                    <td data-label="Estado">{s.estado}</td>
+                    <td data-label="Motivo de rechazo">{s.motivoRechazo ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -266,9 +298,15 @@ export function DetalleColaboradorPage() {
       </section>
 
       <section className="detalle-colaborador__seccion">
-        <h2>Historial de movimientos de vacaciones</h2>
+        <div className="detalle-colaborador__encabezado">
+          <span className="detalle-colaborador__icono"><IconoCalendario /></span>
+          <h2>Historial de movimientos de vacaciones</h2>
+        </div>
         {movimientos.length === 0 ? (
-          <p className="detalle-colaborador__vacio">No tiene movimientos registrados.</p>
+          <div className="detalle-colaborador__vacio">
+            <IconoVacio />
+            <p>No tiene movimientos registrados.</p>
+          </div>
         ) : (
           <div className="detalle-colaborador__tabla-wrap">
             <table className="detalle-colaborador__tabla">
@@ -283,13 +321,16 @@ export function DetalleColaboradorPage() {
               <tbody>
                 {movimientos.map((m) => (
                   <tr key={m.id}>
-                    <td>{new Date(m.fecha).toLocaleDateString("es-NI")}</td>
-                    <td>{m.tipo}</td>
-                    <td className={m.cantidad < 0 ? "detalle-colaborador__saldo--negativo" : ""}>
+                    <td data-label="Fecha">{formatFecha(m.fecha)}</td>
+                    <td data-label="Tipo">{m.tipo}</td>
+                    <td
+                      data-label="Días"
+                      className={m.cantidad < 0 ? "detalle-colaborador__saldo--negativo" : ""}
+                    >
                       {m.cantidad > 0 ? "+" : ""}
                       {formatDias(m.cantidad)}
                     </td>
-                    <td>{m.descripcion ?? "—"}</td>
+                    <td data-label="Detalle">{m.descripcion ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>

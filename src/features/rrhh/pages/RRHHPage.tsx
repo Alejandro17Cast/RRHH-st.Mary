@@ -9,13 +9,23 @@ import {
   rechazarSolicitudFinal,
   registrarAjusteSaldo,
   crearSolicitudSubsidio,
+  eliminarSolicitudSubsidio,
+  restaurarSolicitudSubsidio,
+  actualizarConstanciaSubsidio,
   diasSubsidio,
   estaVigenteSubsidio,
+  calcularCierreMensual,
+  ejecutarCierreMensual,
+  revertirDecisionFinal,
+  eliminarMovimientosVacaciones,
   obtenerRevisionEvaluaciones,
+  obtenerEvaluacionesDeColaborador,
   type PanelGeneral,
   type SolicitudParaRRHH,
   type SolicitudCompleta,
   type FilaRevisionEvaluacion,
+  type FilaCierreMensual,
+  type FilaEvaluacionColaborador,
 } from "../api";
 import { obtenerPeriodosEvaluacion, type PeriodoEvaluacion } from "../../configuracion/api";
 import { obtenerDetalleRespuesta, type DetalleRespuesta } from "../../evaluacion/api";
@@ -35,8 +45,24 @@ import {
 import { exportarColaboradoresAExcel } from "../export";
 import type { PerfilSolicitud } from "../../formulario/api";
 import { obtenerConfiguracionGeneral } from "../../../lib/configuracion";
-import { formatDias } from "../../../utils/format";
+import { formatDias, formatFecha } from "../../../utils/format";
 import { imprimirSolicitud } from "../../../utils/imprimirSolicitud";
+import {
+  IconoAprobacion,
+  IconoSolicitudes,
+  IconoAjuste,
+  IconoSubsidio,
+  IconoColaboradores,
+  IconoEvaluaciones,
+  IconoAdvertencia,
+  IconoCheck,
+  IconoVacio,
+  IconoOrden,
+  IconoCalendario,
+  IconoAusente,
+  IconoFlechaIzquierda,
+  IconoCerrar,
+} from "../../../components/iconos";
 import "./RRHHPage.css";
 
 const DURACION_LABEL: Record<string, string> = {
@@ -70,6 +96,32 @@ const ESTADO_LABEL: Record<string, string> = {
   CANCELADA: "Cancelada",
   DISFRUTADA: "Disfrutada",
 };
+
+const MES_LABEL = [
+  "Enero",
+  "Febrero",
+  "Marzo",
+  "Abril",
+  "Mayo",
+  "Junio",
+  "Julio",
+  "Agosto",
+  "Septiembre",
+  "Octubre",
+  "Noviembre",
+  "Diciembre",
+];
+
+function mesAnteriorAHoy(): { anio: number; mes: number } {
+  const hoy = new Date();
+  let anio = hoy.getFullYear();
+  let mes = hoy.getMonth(); // getMonth() es 0-11, así que ya es el mes anterior en base 1
+  if (mes === 0) {
+    mes = 12;
+    anio -= 1;
+  }
+  return { anio, mes };
+}
 
 const ROL_OPCIONES: { valor: RolColaborador; etiqueta: string }[] = [
   { valor: "PERSONAL", etiqueta: "Trabajador" },
@@ -140,6 +192,10 @@ export function RRHHPage() {
   const [errorAccion, setErrorAccion] = useState("");
   const [errorPdfId, setErrorPdfId] = useState<string | null>(null);
 
+  // --- Deshacer la última operación (cierre mensual, ajuste, aprobación) ---
+  const [deshacer, setDeshacer] = useState<{ texto: string; accion: () => Promise<void> } | null>(null);
+  const [deshaciendo, setDeshaciendo] = useState(false);
+
   const [busquedaNombre, setBusquedaNombre] = useState("");
   const [areaFiltro, setAreaFiltro] = useState("");
 
@@ -151,6 +207,15 @@ export function RRHHPage() {
   const [ajusteMotivo, setAjusteMotivo] = useState("");
   const [enviandoAjuste, setEnviandoAjuste] = useState(false);
 
+  // --- Cierre mensual de vacaciones (devengo) ---
+  const [cierreAnio, setCierreAnio] = useState(() => mesAnteriorAHoy().anio);
+  const [cierreMes, setCierreMes] = useState(() => mesAnteriorAHoy().mes);
+  const [cierreFilas, setCierreFilas] = useState<FilaCierreMensual[] | null>(null);
+  const [calculandoCierre, setCalculandoCierre] = useState(false);
+  const [ejecutandoCierre, setEjecutandoCierre] = useState(false);
+  const [mensajeCierre, setMensajeCierre] = useState("");
+  const [errorCierre, setErrorCierre] = useState("");
+
   // --- Pestaña Subsidios ---
   const [subsidioColaboradorId, setSubsidioColaboradorId] = useState("");
   const [subsidioFechaInicio, setSubsidioFechaInicio] = useState("");
@@ -159,6 +224,8 @@ export function RRHHPage() {
   const [subsidioObservaciones, setSubsidioObservaciones] = useState("");
   const [enviandoSubsidio, setEnviandoSubsidio] = useState(false);
   const [cancelandoSubsidioId, setCancelandoSubsidioId] = useState<string | null>(null);
+  const [eliminandoSubsidioId, setEliminandoSubsidioId] = useState<string | null>(null);
+  const [actualizandoConstanciaId, setActualizandoConstanciaId] = useState<string | null>(null);
 
   // --- Pestaña Colaboradores ---
   const [errorColaboradores, setErrorColaboradores] = useState("");
@@ -194,6 +261,12 @@ export function RRHHPage() {
   const [detalleEvaluacion, setDetalleEvaluacion] = useState<{ titulo: string; detalle: DetalleRespuesta } | null>(
     null
   );
+  const [historialEvaluacion, setHistorialEvaluacion] = useState<{
+    colaboradorId: string;
+    nombre: string;
+    filas: FilaEvaluacionColaborador[];
+  } | null>(null);
+  const [cargandoHistorialEvaluacion, setCargandoHistorialEvaluacion] = useState(false);
 
   async function handleCambioTipoPersonal(tipoPersonalId: string) {
     setNuevo((actual) => ({ ...actual, tipoPersonalId }));
@@ -240,6 +313,20 @@ export function RRHHPage() {
     }
   }
 
+  async function ejecutarDeshacer() {
+    if (!deshacer) return;
+    setDeshaciendo(true);
+    try {
+      await deshacer.accion();
+      setDeshacer(null);
+      await cargarTodo();
+    } catch (err) {
+      setErrorAccion(extraerMensaje(err, "No se pudo deshacer la operación."));
+    } finally {
+      setDeshaciendo(false);
+    }
+  }
+
   useEffect(() => {
     void cargarTodo();
   }, []);
@@ -264,7 +351,25 @@ export function RRHHPage() {
     }
   }
 
-  async function handleAprobar(id: string, colaboradorId: string) {
+  async function abrirHistorialEvaluacion(colaboradorId: string, nombre: string) {
+    setErrorEvaluaciones("");
+    setCargandoHistorialEvaluacion(true);
+    try {
+      const filas = await obtenerEvaluacionesDeColaborador(colaboradorId);
+      setHistorialEvaluacion({ colaboradorId, nombre, filas });
+    } catch (err) {
+      setErrorEvaluaciones(extraerMensaje(err, "No se pudo cargar el historial de evaluaciones."));
+    } finally {
+      setCargandoHistorialEvaluacion(false);
+    }
+  }
+
+  async function handleAprobar(
+    id: string,
+    colaboradorId: string,
+    colaboradorNombre: string,
+    estadoAnterior: "PENDIENTE" | "APROBADA_AREA"
+  ) {
     if (colaboradorId === miId) {
       setErrorAccion(AVISO_AUTOAPROBACION);
       return;
@@ -273,6 +378,10 @@ export function RRHHPage() {
     setProcesando(id);
     try {
       await aprobarSolicitudFinal(id);
+      setDeshacer({
+        texto: `Solicitud de ${colaboradorNombre} aprobada.`,
+        accion: () => revertirDecisionFinal(id, estadoAnterior),
+      });
       await cargarTodo();
     } catch (err) {
       setErrorAccion(esErrorDeAutoaprobacion(err) ? AVISO_AUTOAPROBACION : extraerMensaje(err, "No se pudo aprobar la solicitud."));
@@ -281,7 +390,12 @@ export function RRHHPage() {
     }
   }
 
-  async function handleRechazar(id: string, colaboradorId: string) {
+  async function handleRechazar(
+    id: string,
+    colaboradorId: string,
+    colaboradorNombre: string,
+    estadoAnterior: "PENDIENTE" | "APROBADA_AREA"
+  ) {
     if (colaboradorId === miId) {
       setErrorAccion(AVISO_AUTOAPROBACION);
       return;
@@ -298,6 +412,10 @@ export function RRHHPage() {
       setRechazoAbiertoId(null);
       setMotivoRechazo("");
       setErrorAccion("");
+      setDeshacer({
+        texto: `Solicitud de ${colaboradorNombre} rechazada.`,
+        accion: () => revertirDecisionFinal(id, estadoAnterior),
+      });
       await cargarTodo();
     } catch (err) {
       setErrorAccion(esErrorDeAutoaprobacion(err) ? AVISO_AUTOAPROBACION : extraerMensaje(err, "No se pudo rechazar la solicitud."));
@@ -352,18 +470,67 @@ export function RRHHPage() {
 
     setEnviandoAjuste(true);
     try {
-      await Promise.all(objetivo.map((c) => registrarAjusteSaldo(c.id, cantidadNumero, ajusteMotivo)));
+      const ids = await Promise.all(objetivo.map((c) => registrarAjusteSaldo(c.id, cantidadNumero, ajusteMotivo)));
       setAjusteColaboradorId("");
       setAjusteAreaId("");
       setAjusteAreaIds([]);
       setAjusteCantidad("");
       setAjusteMotivo("");
       setErrorAccion("");
+      setDeshacer({
+        texto:
+          objetivo.length === 1
+            ? `Ajuste de ${formatDias(cantidadNumero)} días registrado para ${objetivo[0].nombre}.`
+            : `Ajuste de ${formatDias(cantidadNumero)} días registrado para ${objetivo.length} colaborador(es).`,
+        accion: () => eliminarMovimientosVacaciones(ids),
+      });
       await cargarTodo();
     } catch (err) {
       setErrorAccion(extraerMensaje(err, "No se pudo registrar el ajuste."));
     } finally {
       setEnviandoAjuste(false);
+    }
+  }
+
+  async function handleCalcularCierre() {
+    setErrorCierre("");
+    setMensajeCierre("");
+    setCalculandoCierre(true);
+    try {
+      const filas = await calcularCierreMensual(cierreAnio, cierreMes);
+      setCierreFilas(filas);
+    } catch (err) {
+      setCierreFilas(null);
+      setErrorCierre(extraerMensaje(err, "No se pudo calcular el cierre del mes."));
+    } finally {
+      setCalculandoCierre(false);
+    }
+  }
+
+  async function handleConfirmarCierre() {
+    if (!cierreFilas) return;
+    setErrorCierre("");
+    setMensajeCierre("");
+    setEjecutandoCierre(true);
+    try {
+      const { cantidad, ids } = await ejecutarCierreMensual(cierreAnio, cierreMes, cierreFilas);
+      setMensajeCierre(
+        cantidad > 0
+          ? `Se registró el devengo de ${cantidad} colaborador(es) para ${MES_LABEL[cierreMes - 1]} ${cierreAnio}.`
+          : "No había colaboradores pendientes de cierre para ese mes."
+      );
+      if (cantidad > 0) {
+        setDeshacer({
+          texto: `Devengo de ${MES_LABEL[cierreMes - 1]} ${cierreAnio} registrado para ${cantidad} colaborador(es).`,
+          accion: () => eliminarMovimientosVacaciones(ids),
+        });
+      }
+      setCierreFilas(null);
+      await cargarTodo();
+    } catch (err) {
+      setErrorCierre(extraerMensaje(err, "No se pudo registrar el cierre del mes."));
+    } finally {
+      setEjecutandoCierre(false);
     }
   }
 
@@ -407,6 +574,49 @@ export function RRHHPage() {
       setErrorAccion(extraerMensaje(err, "No se pudo cancelar el subsidio."));
     } finally {
       setCancelandoSubsidioId(null);
+    }
+  }
+
+  async function handleEliminarSubsidio(s: SolicitudCompleta) {
+    if (!window.confirm(`¿Eliminar el subsidio de ${s.colaboradorNombre}? Esta acción borra el registro por completo.`)) {
+      return;
+    }
+    setEliminandoSubsidioId(s.id);
+    try {
+      await eliminarSolicitudSubsidio(s.id);
+      setDeshacer({
+        texto: `Subsidio de ${s.colaboradorNombre} eliminado.`,
+        accion: () =>
+          restaurarSolicitudSubsidio({
+            colaboradorId: s.colaborador_id,
+            estado: s.estado,
+            fechaInicio: s.fecha_inicio,
+            fechaFin: s.fecha_fin,
+            constanciaRecibida: s.constancia_recibida ?? false,
+            observaciones: s.observaciones,
+          }),
+      });
+      await cargarTodo();
+    } catch (err) {
+      setErrorAccion(extraerMensaje(err, "No se pudo eliminar el subsidio."));
+    } finally {
+      setEliminandoSubsidioId(null);
+    }
+  }
+
+  // El colaborador puede entregar la constancia del INSS después de
+  // registrado el subsidio; esto permite marcarla como recibida en ese
+  // momento (o revertir el marcado si fue un clic por error) sin recrear
+  // el subsidio.
+  async function handleToggleConstancia(id: string, constanciaRecibida: boolean) {
+    setActualizandoConstanciaId(id);
+    try {
+      await actualizarConstanciaSubsidio(id, constanciaRecibida);
+      await cargarTodo();
+    } catch (err) {
+      setErrorAccion(extraerMensaje(err, "No se pudo actualizar la constancia."));
+    } finally {
+      setActualizandoConstanciaId(null);
     }
   }
 
@@ -566,85 +776,98 @@ export function RRHHPage() {
   return (
     <main className="rrhh">
       <header className="rrhh__header">
-        <span className="rrhh__eyebrow">Recursos Humanos</span>
-        <h1 className="rrhh__titulo">Panel de Recursos Humanos</h1>
+        <h1 className="rrhh__titulo-principal">Panel de Recursos Humanos</h1>
       </header>
 
       {errorAccion && <p role="alert" className="rrhh__error-accion">{errorAccion}</p>}
 
-      <nav className="rrhh__tabs" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          data-icon="▦"
-          aria-selected={tab === "resumen"}
-          className={`rrhh__tab ${tab === "resumen" ? "rrhh__tab--activa" : ""}`}
-          onClick={() => setTab("resumen")}
-        >
-          Resumen
-        </button>
-        <button
-          type="button"
-          role="tab"
-          data-icon="✓"
-          aria-selected={tab === "aprobacion"}
-          className={`rrhh__tab ${tab === "aprobacion" ? "rrhh__tab--activa" : ""}`}
-          onClick={() => setTab("aprobacion")}
-        >
-          Aprobación final
-          {pendientesFinal.length > 0 && <span className="rrhh__tab-contador">{pendientesFinal.length}</span>}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          data-icon="▤"
-          aria-selected={tab === "solicitudes"}
-          className={`rrhh__tab ${tab === "solicitudes" ? "rrhh__tab--activa" : ""}`}
-          onClick={() => setTab("solicitudes")}
-        >
-          Solicitudes
-        </button>
-        <button
-          type="button"
-          role="tab"
-          data-icon="±"
-          aria-selected={tab === "ajuste"}
-          className={`rrhh__tab ${tab === "ajuste" ? "rrhh__tab--activa" : ""}`}
-          onClick={() => setTab("ajuste")}
-        >
-          Ajuste de saldo
-        </button>
-        <button
-          type="button"
-          role="tab"
-          data-icon="✚"
-          aria-selected={tab === "subsidios"}
-          className={`rrhh__tab ${tab === "subsidios" ? "rrhh__tab--activa" : ""}`}
-          onClick={() => setTab("subsidios")}
-        >
-          Subsidios
-        </button>
-        <button
-          type="button"
-          role="tab"
-          data-icon="☰"
-          aria-selected={tab === "colaboradores"}
-          className={`rrhh__tab ${tab === "colaboradores" ? "rrhh__tab--activa" : ""}`}
-          onClick={() => setTab("colaboradores")}
-        >
-          Colaboradores
-        </button>
-        <button
-          type="button"
-          role="tab"
-          data-icon="✓"
-          aria-selected={tab === "evaluaciones"}
-          className={`rrhh__tab ${tab === "evaluaciones" ? "rrhh__tab--activa" : ""}`}
-          onClick={() => setTab("evaluaciones")}
-        >
-          Evaluaciones
-        </button>
-      </nav>
+      {deshacer && (
+        <div className="rrhh__deshacer" role="status">
+          <span>{deshacer.texto}</span>
+          <div className="rrhh__deshacer-acciones">
+            <button type="button" className="rrhh__deshacer-boton" disabled={deshaciendo} onClick={ejecutarDeshacer}>
+              {deshaciendo ? "Deshaciendo…" : "Deshacer"}
+            </button>
+            <button
+              type="button"
+              className="rrhh__deshacer-cerrar"
+              onClick={() => setDeshacer(null)}
+              aria-label="Descartar aviso"
+            >
+              <IconoCerrar />
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="rrhh__tabs-wrap">
+        <nav className="rrhh__tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "resumen"}
+            className={`rrhh__tab ${tab === "resumen" ? "rrhh__tab--activa" : ""}`}
+            onClick={() => setTab("resumen")}
+          >
+            Resumen
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "aprobacion"}
+            className={`rrhh__tab ${tab === "aprobacion" ? "rrhh__tab--activa" : ""}`}
+            onClick={() => setTab("aprobacion")}
+          >
+            Aprobación final
+            {pendientesFinal.length > 0 && <span className="rrhh__tab-contador">{pendientesFinal.length}</span>}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "solicitudes"}
+            className={`rrhh__tab ${tab === "solicitudes" ? "rrhh__tab--activa" : ""}`}
+            onClick={() => setTab("solicitudes")}
+          >
+            Solicitudes
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "ajuste"}
+            className={`rrhh__tab ${tab === "ajuste" ? "rrhh__tab--activa" : ""}`}
+            onClick={() => setTab("ajuste")}
+          >
+            Ajuste de saldo
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "subsidios"}
+            className={`rrhh__tab ${tab === "subsidios" ? "rrhh__tab--activa" : ""}`}
+            onClick={() => setTab("subsidios")}
+          >
+            Subsidios
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "colaboradores"}
+            className={`rrhh__tab ${tab === "colaboradores" ? "rrhh__tab--activa" : ""}`}
+            onClick={() => setTab("colaboradores")}
+          >
+            Colaboradores
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "evaluaciones"}
+            className={`rrhh__tab ${tab === "evaluaciones" ? "rrhh__tab--activa" : ""}`}
+            onClick={() => setTab("evaluaciones")}
+          >
+            Evaluaciones
+          </button>
+        </nav>
+      </div>
 
       {tab === "resumen" && (
         <div className="rrhh__panel-tab">
@@ -652,14 +875,17 @@ export function RRHHPage() {
             <>
               <div className="rrhh__panel">
                 <div className="rrhh__tarjeta rrhh__tarjeta--principal">
+                  <span className="rrhh__tarjeta-icono"><IconoCalendario /></span>
                   <span className="rrhh__tarjeta-etiqueta">Días acumulados (colegio)</span>
                   <span className="rrhh__tarjeta-valor">{formatDias(panel.totalDiasAcumulados)}</span>
                 </div>
                 <div className="rrhh__tarjeta">
+                  <span className="rrhh__tarjeta-icono"><IconoAusente /></span>
                   <span className="rrhh__tarjeta-etiqueta">De vacaciones hoy</span>
                   <span className="rrhh__tarjeta-valor">{panel.personasFueraHoy}</span>
                 </div>
                 <div className="rrhh__tarjeta">
+                  <span className="rrhh__tarjeta-icono"><IconoSolicitudes /></span>
                   <span className="rrhh__tarjeta-etiqueta">Solicitudes pendientes</span>
                   <span className="rrhh__tarjeta-valor">{panel.solicitudesPendientes}</span>
                 </div>
@@ -668,22 +894,40 @@ export function RRHHPage() {
               <div className="rrhh__desglose">
                 <div className="rrhh__desglose-bloque">
                   <h3>Días acumulados por tipo de personal</h3>
-                  {panel.porTipoPersonal.map((t) => (
-                    <div className="rrhh__desglose-fila" key={t.nombre}>
-                      <span>{t.nombre}</span>
-                      <span>{formatDias(t.total)}</span>
-                    </div>
-                  ))}
+                  {(() => {
+                    const maximo = Math.max(1, ...panel.porTipoPersonal.map((t) => Math.abs(t.total)));
+                    return panel.porTipoPersonal.map((t) => (
+                      <div className="rrhh__desglose-fila" key={t.nombre}>
+                        <span className="rrhh__desglose-etiqueta">{t.nombre}</span>
+                        <span className="rrhh__desglose-barra">
+                          <span
+                            className={`rrhh__desglose-barra-fill ${t.total < 0 ? "rrhh__desglose-barra-fill--negativo" : ""}`}
+                            style={{ width: `${(Math.abs(t.total) / maximo) * 100}%` }}
+                          />
+                        </span>
+                        <span className={t.total < 0 ? "rrhh__saldo--negativo" : ""}>{formatDias(t.total)}</span>
+                      </div>
+                    ));
+                  })()}
                 </div>
 
                 <div className="rrhh__desglose-bloque">
                   <h3>Días acumulados por área</h3>
-                  {panel.porArea.map((a) => (
-                    <div className="rrhh__desglose-fila" key={a.nombre}>
-                      <span>{a.nombre}</span>
-                      <span>{formatDias(a.total)}</span>
-                    </div>
-                  ))}
+                  {(() => {
+                    const maximo = Math.max(1, ...panel.porArea.map((a) => Math.abs(a.total)));
+                    return panel.porArea.map((a) => (
+                      <div className="rrhh__desglose-fila" key={a.nombre}>
+                        <span className="rrhh__desglose-etiqueta">{a.nombre}</span>
+                        <span className="rrhh__desglose-barra">
+                          <span
+                            className={`rrhh__desglose-barra-fill ${a.total < 0 ? "rrhh__desglose-barra-fill--negativo" : ""}`}
+                            style={{ width: `${(Math.abs(a.total) / maximo) * 100}%` }}
+                          />
+                        </span>
+                        <span className={a.total < 0 ? "rrhh__saldo--negativo" : ""}>{formatDias(a.total)}</span>
+                      </div>
+                    ));
+                  })()}
                 </div>
               </div>
             </>
@@ -693,10 +937,16 @@ export function RRHHPage() {
 
       {tab === "aprobacion" && (
         <section className="rrhh__seccion">
-          <h2 className="rrhh__titulo">Aprobación final</h2>
+          <div className="rrhh__seccion-encabezado">
+            <span className="rrhh__seccion-icono"><IconoAprobacion /></span>
+            <h2 className="rrhh__titulo">Aprobación final</h2>
+          </div>
 
           {pendientesFinal.length === 0 ? (
-            <p className="rrhh__vacio">No hay solicitudes esperando tu aprobación final.</p>
+            <div className="rrhh__vacio">
+              <IconoVacio />
+              <p>No hay solicitudes esperando tu aprobación final.</p>
+            </div>
           ) : (
             <div className="rrhh__lista">
               {pendientesFinal.map((s) => {
@@ -712,10 +962,8 @@ export function RRHHPage() {
                       </p>
                       <p className="rrhh__solicitud-detalle">
                         {s.tipo === "VACACIONES"
-                          ? `Vacaciones: ${new Date(s.fechaInicio!).toLocaleDateString("es-NI")} al ${new Date(
-                              s.fechaFin!
-                            ).toLocaleDateString("es-NI")} (${formatDias(s.diasSolicitados ?? 0)} días)`
-                          : `Permiso: ${new Date(s.fechaPermiso!).toLocaleDateString("es-NI")} · ${
+                          ? `Vacaciones: ${formatFecha(s.fechaInicio!)} al ${formatFecha(s.fechaFin!)} (${formatDias(s.diasSolicitados ?? 0)} días)`
+                          : `Permiso: ${formatFecha(s.fechaPermiso!)} · ${
                               DURACION_LABEL[s.duracion ?? ""] ?? s.duracion
                             }`}
                       </p>
@@ -723,14 +971,16 @@ export function RRHHPage() {
                       {s.observaciones && <p className="rrhh__solicitud-obs">{s.observaciones}</p>}
                       {estaEscalada && (
                         <p className="rrhh__escalada">
-                          ⚠ Escalada: lleva {diasEspera} días sin que el encargado de área la revise.
+                          <IconoAdvertencia />
+                          Escalada: lleva {diasEspera} días sin que el encargado de área la revise.
                         </p>
                       )}
                     </div>
 
                     {s.colaboradorId === miId ? (
                       <p className="rrhh__aviso-autoaprobacion" role="alert">
-                        ⚠ WARNING: no puedes aprobar ni rechazar tu propia solicitud. Pide a otra persona de RRHH que la revise.
+                        <IconoAdvertencia />
+                        {AVISO_AUTOAPROBACION}
                       </p>
                     ) : (
                       <>
@@ -739,7 +989,7 @@ export function RRHHPage() {
                             type="button"
                             className="rrhh__boton-aprobar"
                             disabled={procesando === s.id}
-                            onClick={() => handleAprobar(s.id, s.colaboradorId)}
+                            onClick={() => handleAprobar(s.id, s.colaboradorId, s.colaboradorNombre, s.estado)}
                           >
                             Aprobar
                           </button>
@@ -765,7 +1015,7 @@ export function RRHHPage() {
                               type="button"
                               className="rrhh__boton-confirmar-rechazo"
                               disabled={procesando === s.id}
-                              onClick={() => handleRechazar(s.id, s.colaboradorId)}
+                              onClick={() => handleRechazar(s.id, s.colaboradorId, s.colaboradorNombre, s.estado)}
                             >
                               Confirmar rechazo
                             </button>
@@ -783,7 +1033,10 @@ export function RRHHPage() {
 
       {tab === "solicitudes" && (
         <section className="rrhh__seccion">
-          <h2 className="rrhh__titulo">Todas las solicitudes</h2>
+          <div className="rrhh__seccion-encabezado">
+            <span className="rrhh__seccion-icono"><IconoSolicitudes /></span>
+            <h2 className="rrhh__titulo">Todas las solicitudes</h2>
+          </div>
 
           <div className="rrhh__filtros">
             <input
@@ -803,7 +1056,10 @@ export function RRHHPage() {
           </div>
 
           {solicitudesFiltradas.length === 0 ? (
-            <p className="rrhh__vacio">No hay solicitudes que coincidan con el filtro.</p>
+            <div className="rrhh__vacio">
+              <IconoVacio />
+              <p>No hay solicitudes que coincidan con el filtro.</p>
+            </div>
           ) : (
             <div className="rrhh__tabla-wrap">
               <table className="rrhh__tabla">
@@ -827,14 +1083,10 @@ export function RRHHPage() {
                       </td>
                       <td data-label="Detalle">
                         {s.tipo === "VACACIONES"
-                          ? `${new Date(s.fecha_inicio!).toLocaleDateString("es-NI")} - ${new Date(
-                              s.fecha_fin!
-                            ).toLocaleDateString("es-NI")} (${formatDias(s.dias_solicitados ?? 0)} días)`
+                          ? `${formatFecha(s.fecha_inicio!)} - ${formatFecha(s.fecha_fin!)} (${formatDias(s.dias_solicitados ?? 0)} días)`
                           : s.tipo === "SUBSIDIO"
-                            ? `${new Date(s.fecha_inicio!).toLocaleDateString("es-NI")} - ${new Date(
-                                s.fecha_fin!
-                              ).toLocaleDateString("es-NI")} (${formatDias(diasSubsidio(s.fecha_inicio, s.fecha_fin))} días)`
-                            : `${new Date(s.fecha_permiso!).toLocaleDateString("es-NI")} · ${
+                            ? `${formatFecha(s.fecha_inicio!)} - ${formatFecha(s.fecha_fin!)} (${formatDias(diasSubsidio(s.fecha_inicio, s.fecha_fin))} días)`
+                            : `${formatFecha(s.fecha_permiso!)} · ${
                                 DURACION_LABEL[s.duracion ?? ""] ?? s.duracion
                               } · ${
                                 s.motivo_permiso === "OTRO" ? s.motivo_otro : MOTIVO_LABEL[s.motivo_permiso ?? ""] ?? s.motivo_permiso
@@ -864,8 +1116,121 @@ export function RRHHPage() {
       )}
 
       {tab === "ajuste" && (
+        <>
         <section className="rrhh__seccion">
-          <h2 className="rrhh__titulo">Ajuste manual de saldo</h2>
+          <div className="rrhh__seccion-encabezado">
+            <span className="rrhh__seccion-icono"><IconoCalendario /></span>
+            <div>
+              <h2 className="rrhh__titulo">Cierre mensual de vacaciones (devengo)</h2>
+              <p className="rrhh__ayuda-ajuste">
+                Registra el devengo del mes para todos los colaboradores activos. Si alguien tuvo
+                subsidio (reposo médico INSS) ese mes, su devengo se reduce proporcionalmente por los
+                días de subsidio dentro del mes.
+              </p>
+            </div>
+          </div>
+
+          <div className="rrhh__ajuste-modo">
+            <label className="rrhh__campo">
+              Mes
+              <select
+                value={cierreMes}
+                onChange={(e) => {
+                  setCierreMes(Number(e.target.value));
+                  setCierreFilas(null);
+                }}
+              >
+                {MES_LABEL.map((nombre, i) => (
+                  <option key={nombre} value={i + 1}>
+                    {nombre}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="rrhh__campo">
+              Año
+              <input
+                type="number"
+                value={cierreAnio}
+                onChange={(e) => {
+                  setCierreAnio(Number(e.target.value));
+                  setCierreFilas(null);
+                }}
+              />
+            </label>
+
+            <button
+              type="button"
+              className="rrhh__boton-aprobar"
+              disabled={calculandoCierre}
+              onClick={handleCalcularCierre}
+            >
+              {calculandoCierre ? "Calculando…" : "Calcular"}
+            </button>
+          </div>
+
+          {errorCierre && <p role="alert" className="rrhh__error-accion">{errorCierre}</p>}
+          {mensajeCierre && <p role="status" className="rrhh__colab-exito">{mensajeCierre}</p>}
+
+          {cierreFilas && (
+            <>
+              <div className="rrhh__tabla-wrap">
+                <table className="rrhh__tabla">
+                  <thead>
+                    <tr>
+                      <th>Colaborador</th>
+                      <th>Devengo base</th>
+                      <th>Días subsidio</th>
+                      <th>Descuento</th>
+                      <th>Devengo neto</th>
+                      <th>Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {cierreFilas.map((f) => (
+                      <tr key={f.colaboradorId}>
+                        <td data-label="Colaborador">
+                          {f.codigo} — {f.nombre}
+                        </td>
+                        <td data-label="Devengo base">{formatDias(f.devengoBase)}</td>
+                        <td data-label="Días subsidio">{f.diasSubsidio || "—"}</td>
+                        <td data-label="Descuento">
+                          {f.descuentoSubsidio > 0 ? `-${formatDias(f.descuentoSubsidio)}` : "—"}
+                        </td>
+                        <td data-label="Devengo neto">{formatDias(f.devengoNeto)}</td>
+                        <td data-label="Estado">
+                          <span
+                            className={`rrhh__badge rrhh__badge--${f.yaCerrado ? "aprobada" : "pendiente"}`}
+                          >
+                            {f.yaCerrado ? "Ya cerrado" : "Pendiente"}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <button
+                type="button"
+                className="rrhh__boton-aprobar"
+                disabled={ejecutandoCierre || cierreFilas.every((f) => f.yaCerrado)}
+                onClick={handleConfirmarCierre}
+              >
+                {ejecutandoCierre
+                  ? "Guardando…"
+                  : `Cerrar ${MES_LABEL[cierreMes - 1]} ${cierreAnio}`}
+              </button>
+            </>
+          )}
+        </section>
+
+        <section className="rrhh__seccion">
+          <div className="rrhh__seccion-encabezado">
+            <span className="rrhh__seccion-icono"><IconoAjuste /></span>
+            <h2 className="rrhh__titulo">Ajuste manual de saldo</h2>
+          </div>
 
           <form className="rrhh__ajuste-form" onSubmit={handleAjuste}>
             <div className="rrhh__ajuste-modo">
@@ -978,11 +1343,15 @@ export function RRHHPage() {
             </button>
           </form>
         </section>
+        </>
       )}
 
       {tab === "subsidios" && (
         <section className="rrhh__seccion">
-          <h2 className="rrhh__titulo">Registrar subsidio (reposo médico INSS)</h2>
+          <div className="rrhh__seccion-encabezado">
+            <span className="rrhh__seccion-icono"><IconoSubsidio /></span>
+            <h2 className="rrhh__titulo">Registrar subsidio (reposo médico INSS)</h2>
+          </div>
 
           <form className="rrhh__ajuste-form" onSubmit={handleRegistrarSubsidio}>
             <label className="rrhh__campo">
@@ -1046,7 +1415,10 @@ export function RRHHPage() {
 
           <h3 className="rrhh__subtitulo">Subsidios registrados</h3>
           {subsidiosRegistrados.length === 0 ? (
-            <p className="rrhh__vacio">Todavía no se ha registrado ningún subsidio.</p>
+            <div className="rrhh__vacio">
+              <IconoVacio />
+              <p>Todavía no se ha registrado ningún subsidio.</p>
+            </div>
           ) : (
             <div className="rrhh__tabla-wrap">
               <table className="rrhh__tabla">
@@ -1067,11 +1439,37 @@ export function RRHHPage() {
                       <td data-label="Colaborador">{s.colaboradorNombre}</td>
                       <td data-label="Área">{s.areaNombre}</td>
                       <td data-label="Período">
-                        {new Date(s.fecha_inicio!).toLocaleDateString("es-NI")} -{" "}
-                        {new Date(s.fecha_fin!).toLocaleDateString("es-NI")}
+                        {formatFecha(s.fecha_inicio!)} -{" "}
+                        {formatFecha(s.fecha_fin!)}
                       </td>
                       <td data-label="Días">{diasSubsidio(s.fecha_inicio, s.fecha_fin)}</td>
-                      <td data-label="Constancia">{s.constancia_recibida ? "Recibida" : "Pendiente"}</td>
+                      <td data-label="Constancia">
+                        <button
+                          type="button"
+                          className={`rrhh__constancia-boton ${
+                            s.constancia_recibida
+                              ? "rrhh__constancia-boton--recibida"
+                              : "rrhh__constancia-boton--pendiente"
+                          }`}
+                          disabled={actualizandoConstanciaId === s.id}
+                          onClick={() => handleToggleConstancia(s.id, !s.constancia_recibida)}
+                          title={
+                            s.constancia_recibida
+                              ? "Marcar como pendiente"
+                              : "Registrar que ya la entregó"
+                          }
+                        >
+                          {actualizandoConstanciaId === s.id ? (
+                            "Guardando…"
+                          ) : s.constancia_recibida ? (
+                            <>
+                              <IconoCheck /> Recibida
+                            </>
+                          ) : (
+                            "Marcar entregada"
+                          )}
+                        </button>
+                      </td>
                       <td data-label="Estado">
                         <span className={`rrhh__badge rrhh__badge--${s.estado.toLowerCase()}`}>
                           {s.estado === "APROBADA"
@@ -1082,16 +1480,26 @@ export function RRHHPage() {
                         </span>
                       </td>
                       <td data-label="Acciones">
-                        {s.estado === "APROBADA" && (
+                        <div className="rrhh__acciones-fila">
+                          {s.estado === "APROBADA" && (
+                            <button
+                              type="button"
+                              className="rrhh__boton-rechazar"
+                              disabled={cancelandoSubsidioId === s.id}
+                              onClick={() => handleCancelarSubsidio(s.id)}
+                            >
+                              {cancelandoSubsidioId === s.id ? "Cancelando…" : "Cancelar"}
+                            </button>
+                          )}
                           <button
                             type="button"
-                            className="rrhh__boton-rechazar"
-                            disabled={cancelandoSubsidioId === s.id}
-                            onClick={() => handleCancelarSubsidio(s.id)}
+                            className="rrhh__boton-eliminar"
+                            disabled={eliminandoSubsidioId === s.id}
+                            onClick={() => void handleEliminarSubsidio(s)}
                           >
-                            {cancelandoSubsidioId === s.id ? "Cancelando…" : "Cancelar"}
+                            {eliminandoSubsidioId === s.id ? "Eliminando…" : "Eliminar"}
                           </button>
-                        )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -1110,7 +1518,10 @@ export function RRHHPage() {
           )}
 
           <section className="rrhh__seccion">
-            <h2 className="rrhh__titulo">Nuevo colaborador</h2>
+            <div className="rrhh__seccion-encabezado">
+              <span className="rrhh__seccion-icono"><IconoColaboradores /></span>
+              <h2 className="rrhh__titulo">Nuevo colaborador</h2>
+            </div>
             <p className="rrhh__colab-nota">
               Esto crea su cuenta de acceso y su registro de RRHH al mismo tiempo. Todavía no hay envío automático de
               correo de bienvenida — tendrás que comunicarle sus credenciales por tu cuenta.
@@ -1223,7 +1634,10 @@ export function RRHHPage() {
           </section>
 
           <section className="rrhh__seccion">
-            <h2 className="rrhh__titulo">Todos los colaboradores</h2>
+            <div className="rrhh__seccion-encabezado">
+              <span className="rrhh__seccion-icono"><IconoColaboradores /></span>
+              <h2 className="rrhh__titulo">Todos los colaboradores</h2>
+            </div>
 
             <div className="rrhh__filtros">
               <select value={filtroArea} onChange={(e) => setFiltroArea(e.target.value)}>
@@ -1265,13 +1679,17 @@ export function RRHHPage() {
                 <thead>
                   <tr>
                     <th>Código</th>
-                    <th onClick={() => setOrden("nombre")}>Nombre</th>
+                    <th className="rrhh__th-ordenable" onClick={() => setOrden("nombre")}>
+                      Nombre <IconoOrden activo={orden === "nombre"} direccion="asc" />
+                    </th>
                     <th>Cargo</th>
                     <th>Área</th>
                     <th>Tipo de personal</th>
                     <th>Rol</th>
                     <th>Responsable</th>
-                    <th onClick={() => setOrden("saldo")}>Saldo</th>
+                    <th className="rrhh__th-ordenable" onClick={() => setOrden("saldo")}>
+                      Saldo <IconoOrden activo={orden === "saldo"} direccion="asc" />
+                    </th>
                     <th>Activo</th>
                     <th></th>
                   </tr>
@@ -1438,7 +1856,10 @@ export function RRHHPage() {
 
       {tab === "evaluaciones" && (
         <section className="rrhh__seccion">
-          <h2>Evaluaciones de desempeño</h2>
+          <div className="rrhh__seccion-encabezado">
+            <span className="rrhh__seccion-icono"><IconoEvaluaciones /></span>
+            <h2 className="rrhh__titulo">Evaluaciones de desempeño</h2>
+          </div>
 
           {errorEvaluaciones && (
             <p role="alert" className="rrhh__error">
@@ -1446,44 +1867,142 @@ export function RRHHPage() {
             </p>
           )}
 
-          <div className="rrhh__filtros">
-            <label className="rrhh__campo">
-              Periodo
-              <select value={periodoEvaluacionId} onChange={(e) => setPeriodoEvaluacionId(e.target.value)}>
-                {periodosEvaluacion.length === 0 && <option value="">Sin periodos registrados</option>}
-                {periodosEvaluacion.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.nombre}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="rrhh__campo">
-              Área
-              <select value={areaEvaluacionId} onChange={(e) => setAreaEvaluacionId(e.target.value)}>
-                <option value="">Todas las áreas</option>
-                {opciones.areas.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.nombre}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+          {!detalleEvaluacion && !historialEvaluacion && (
+            <div className="rrhh__filtros">
+              <label className="rrhh__campo">
+                Periodo
+                <select value={periodoEvaluacionId} onChange={(e) => setPeriodoEvaluacionId(e.target.value)}>
+                  {periodosEvaluacion.length === 0 && <option value="">Sin periodos registrados</option>}
+                  {periodosEvaluacion.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nombre}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="rrhh__campo">
+                Área
+                <select value={areaEvaluacionId} onChange={(e) => setAreaEvaluacionId(e.target.value)}>
+                  <option value="">Todas las áreas</option>
+                  {opciones.areas.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.nombre}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
 
           {detalleEvaluacion ? (
             <>
-              <button type="button" className="rrhh__boton-enlace" onClick={() => setDetalleEvaluacion(null)}>
-                ← Volver a la lista
+              <button
+                type="button"
+                className="rrhh__boton-enlace rrhh__boton-enlace--volver"
+                onClick={() => setDetalleEvaluacion(null)}
+              >
+                <IconoFlechaIzquierda />{" "}
+                {historialEvaluacion ? `Volver a las evaluaciones de ${historialEvaluacion.nombre}` : "Volver a la lista"}
               </button>
               <DetalleRespuestaVista titulo={detalleEvaluacion.titulo} detalle={detalleEvaluacion.detalle} />
+            </>
+          ) : historialEvaluacion ? (
+            <>
+              <button
+                type="button"
+                className="rrhh__boton-enlace rrhh__boton-enlace--volver"
+                onClick={() => setHistorialEvaluacion(null)}
+              >
+                <IconoFlechaIzquierda /> Volver a la lista
+              </button>
+
+              <h3 className="rrhh__subtitulo">Evaluaciones de {historialEvaluacion.nombre}</h3>
+
+              {historialEvaluacion.filas.length === 0 ? (
+                <div className="rrhh__vacio">
+                  <IconoVacio />
+                  <p>Todavía no tiene evaluaciones registradas en ningún periodo.</p>
+                </div>
+              ) : (
+                <div className="rrhh__tabla-wrap">
+                  <table className="rrhh__tabla">
+                    <thead>
+                      <tr>
+                        <th>Periodo</th>
+                        <th>Autoevaluación</th>
+                        <th>Evaluación del encargado</th>
+                        <th>Evaluación de su jefe</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {historialEvaluacion.filas.map((ev) => (
+                        <tr key={ev.periodoId}>
+                          <td data-label="Periodo">{ev.periodoNombre}</td>
+                          <td data-label="Autoevaluación">
+                            {ev.autoevaluacionId ? (
+                              <button
+                                type="button"
+                                className="rrhh__boton-enlace"
+                                onClick={() => void abrirDetalleEvaluacion("Autoevaluación", ev.autoevaluacionId!)}
+                              >
+                                Ver
+                              </button>
+                            ) : (
+                              <span className="rrhh__badge rrhh__badge--pendiente">Pendiente</span>
+                            )}
+                          </td>
+                          <td data-label="Evaluación del encargado">
+                            {ev.evaluacionEncargadoId ? (
+                              <button
+                                type="button"
+                                className="rrhh__boton-enlace"
+                                onClick={() =>
+                                  void abrirDetalleEvaluacion("Evaluación del encargado", ev.evaluacionEncargadoId!)
+                                }
+                              >
+                                Ver
+                              </button>
+                            ) : (
+                              <span className="rrhh__badge rrhh__badge--pendiente">Pendiente</span>
+                            )}
+                          </td>
+                          <td data-label="Evaluación de su jefe">
+                            {ev.evaluacionJefeId ? (
+                              <button
+                                type="button"
+                                className="rrhh__boton-enlace"
+                                onClick={() =>
+                                  void abrirDetalleEvaluacion(
+                                    "Evaluación de su responsable inmediato",
+                                    ev.evaluacionJefeId!
+                                  )
+                                }
+                              >
+                                Ver
+                              </button>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </>
           ) : cargandoEvaluaciones ? (
             <p role="status">Cargando…</p>
           ) : !periodoEvaluacionId ? (
-            <p className="rrhh__vacio">Todavía no hay ningún periodo de evaluación creado en Configuración.</p>
+            <div className="rrhh__vacio">
+              <IconoVacio />
+              <p>Todavía no hay ningún periodo de evaluación creado en Configuración.</p>
+            </div>
           ) : filasEvaluacion.length === 0 ? (
-            <p className="rrhh__vacio">No hay colaboradores activos para esta área.</p>
+            <div className="rrhh__vacio">
+              <IconoVacio />
+              <p>No hay colaboradores activos para esta área.</p>
+            </div>
           ) : (
             <div className="rrhh__tabla-wrap">
               <table className="rrhh__tabla">
@@ -1494,6 +2013,7 @@ export function RRHHPage() {
                     <th>Autoevaluación</th>
                     <th>Evaluación del encargado</th>
                     <th>Evaluación de su jefe</th>
+                    <th>Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1502,7 +2022,11 @@ export function RRHHPage() {
                       <td data-label="Colaborador">
                         {fila.nombre} <span className="rrhh__codigo-pill">{fila.codigo}</span>
                       </td>
-                      <td data-label="Puesto de evaluación">{fila.categoriaEvaluacionNombre ?? "Sin asignar"}</td>
+                      <td data-label="Puesto de evaluación">
+                        {fila.categoriaEvaluacionNombre ?? (
+                          <span className="rrhh__dato-faltante">Sin asignar</span>
+                        )}
+                      </td>
                       <td data-label="Autoevaluación">
                         {fila.autoevaluacionId ? (
                           <button
@@ -1513,7 +2037,7 @@ export function RRHHPage() {
                             Ver
                           </button>
                         ) : (
-                          "Pendiente"
+                          <span className="rrhh__badge rrhh__badge--pendiente">Pendiente</span>
                         )}
                       </td>
                       <td data-label="Evaluación del encargado">
@@ -1528,7 +2052,7 @@ export function RRHHPage() {
                             Ver
                           </button>
                         ) : (
-                          "Pendiente"
+                          <span className="rrhh__badge rrhh__badge--pendiente">Pendiente</span>
                         )}
                       </td>
                       <td data-label="Evaluación de su jefe">
@@ -1545,6 +2069,16 @@ export function RRHHPage() {
                         ) : (
                           "—"
                         )}
+                      </td>
+                      <td data-label="Acciones">
+                        <button
+                          type="button"
+                          className="rrhh__boton-editar"
+                          disabled={cargandoHistorialEvaluacion}
+                          onClick={() => void abrirHistorialEvaluacion(fila.colaboradorId, fila.nombre)}
+                        >
+                          Detalle
+                        </button>
                       </td>
                     </tr>
                   ))}

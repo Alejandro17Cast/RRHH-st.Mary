@@ -1,5 +1,6 @@
 import { supabase } from "../../lib/supabase";
 import { unoDeRelacion } from "../../utils/supabase-helpers";
+import { leerFecha } from "../../utils/format";
 
 export type Movimiento = {
   id: string;
@@ -116,7 +117,7 @@ export async function obtenerResumenSaldo(colaboradorId: string): Promise<Resume
 
 export function proyectarSaldo(saldoActual: number, diasPorAnio: number, fechaFutura: string): number {
   const hoy = new Date();
-  const fin = new Date(fechaFutura);
+  const fin = leerFecha(fechaFutura);
   let meses = (fin.getFullYear() - hoy.getFullYear()) * 12 + (fin.getMonth() - hoy.getMonth());
   if (meses < 0) meses = 0;
   const devengoMensual = diasPorAnio / 12;

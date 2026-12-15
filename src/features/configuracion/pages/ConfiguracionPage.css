@@ -1,25 +1,23 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-
 /* ==========================================================================
    ConfiguracionPage — misma línea visual que el resto del panel RRHH.
    ========================================================================== */
 
 .configuracion {
-  --c-navy: var(--stm-navy, #123b6d);
-  --c-green: var(--stm-green, #1f8a4c);
+  --c-navy: var(--stm-navy);
+  --c-green: var(--stm-green);
 
-  --c-bg: var(--background, #f2f3f7);
-  --c-card: #ffffff;
-  --c-border: #edeef2;
-  --c-text: #14181f;
-  --c-muted: #868c98;
-  --c-rose-ink: #a1322a;
-  --c-rose-soft: #fbe3e1;
+  --c-bg: var(--background);
+  --c-card: var(--card);
+  --c-border: var(--card-border);
+  --c-text: var(--card-text);
+  --c-muted: var(--card-muted);
+  --c-rose-ink: var(--rose-ink);
+  --c-rose-soft: var(--rose-soft);
 
-  --c-radius-lg: 1.25rem;
-  --c-radius-md: 0.9rem;
-  --c-radius-pill: 999px;
-  --c-shadow: 0 1px 2px rgba(20, 24, 31, 0.04), 0 14px 32px -12px rgba(20, 24, 31, 0.14);
+  --c-radius-lg: var(--radius-lg);
+  --c-radius-md: var(--radius-md);
+  --c-radius-pill: var(--radius-pill);
+  --c-shadow: var(--shadow-card);
 
   font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
   color: var(--c-text);
@@ -91,9 +89,14 @@
 }
 
 .configuracion__ayuda {
-  margin: 0.85rem 0 0;
+  margin: 0.85rem 0 1rem;
   font-size: 0.8rem;
   color: var(--c-muted);
+  line-height: 1.5;
+}
+
+.configuracion__ayuda:last-child {
+  margin-bottom: 0;
 }
 
 /* ==========================================================================
@@ -135,35 +138,119 @@
   border-bottom: none;
 }
 
+.configuracion__tabla tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--c-bg) 55%, white);
+}
+
 .configuracion__tabla tbody tr:hover {
   background: var(--c-bg);
 }
 
 .configuracion__tabla input[type="text"],
-.configuracion__tabla input[type="number"] {
+.configuracion__tabla input[type="number"],
+.configuracion__tabla input[type="date"],
+.configuracion__tabla input[type="time"] {
   width: 100%;
   padding: 0.45rem 0.6rem;
   border-radius: var(--c-radius-md);
   border: 1px solid var(--c-border);
-  background: var(--c-bg);
+  background: #fff;
   font-size: 0.85rem;
   font-family: inherit;
   color: var(--c-text);
+  color-scheme: light;
 }
 
 .configuracion__tabla input[type="text"]:focus,
-.configuracion__tabla input[type="number"]:focus {
+.configuracion__tabla input[type="number"]:focus,
+.configuracion__tabla input[type="date"]:focus,
+.configuracion__tabla input[type="time"]:focus {
   outline: none;
   background: #fff;
   border-color: var(--c-navy);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-navy) 12%, transparent);
 }
 
-.configuracion__tabla input[type="checkbox"] {
-  width: 1.05rem;
-  height: 1.05rem;
-  accent-color: var(--c-navy);
+/* El ícono nativo de calendario/reloj viene negro puro por defecto; se
+   tiñe para que no desentone con el resto de los controles. */
+.configuracion__tabla input[type="date"]::-webkit-calendar-picker-indicator,
+.configuracion__tabla input[type="time"]::-webkit-calendar-picker-indicator {
+  opacity: 0.55;
   cursor: pointer;
+  filter: invert(14%) sepia(26%) saturate(2000%) hue-rotate(205deg) brightness(90%);
+}
+
+.configuracion__tabla input[type="date"]::-webkit-calendar-picker-indicator:hover,
+.configuracion__tabla input[type="time"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 0.9;
+}
+
+/* Texto de estado dentro de la columna "Horario vigente" — una franja gris
+   discreta cuando no hay nada definido todavía, en vez de texto suelto
+   repetido en cada fila. */
+.configuracion__horario-estado {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.82rem;
+}
+
+.configuracion__horario-estado--vacio {
+  color: var(--c-muted);
+  font-style: italic;
+}
+
+.configuracion__horario-estado--definido {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.configuracion__horario-desde {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--c-muted);
+}
+
+/* Switch en vez del checkbox nativo plano — más legible en una columna
+   "Activo" repetida en seis tablas distintas. */
+.configuracion__tabla input[type="checkbox"] {
+  appearance: none;
+  width: 2.1rem;
+  height: 1.2rem;
+  flex-shrink: 0;
+  border-radius: var(--c-radius-pill);
+  background: var(--c-border);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.configuracion__tabla input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 2px rgba(20, 24, 31, 0.25);
+  transition: transform 0.15s ease;
+}
+
+.configuracion__tabla input[type="checkbox"]:checked {
+  background: var(--c-green);
+}
+
+.configuracion__tabla input[type="checkbox"]:checked::after {
+  transform: translateX(0.9rem);
+}
+
+.configuracion__tabla input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--c-navy);
+  outline-offset: 2px;
 }
 
 /* ==========================================================================
@@ -237,7 +324,9 @@
   display: flex;
   flex-wrap: wrap;
   gap: 1.1rem;
-  margin-top: 1.1rem;
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px dashed var(--c-border);
   align-items: flex-end;
 }
 
@@ -250,7 +339,8 @@
   color: var(--c-muted);
 }
 
-.configuracion__nuevo input {
+.configuracion__nuevo input,
+.configuracion__nuevo select {
   padding: 0.6rem 0.85rem;
   border-radius: var(--c-radius-md);
   border: 1px solid var(--c-border);
@@ -261,7 +351,8 @@
   color: var(--c-text);
 }
 
-.configuracion__nuevo input:focus {
+.configuracion__nuevo input:focus,
+.configuracion__nuevo select:focus {
   outline: none;
   background: #fff;
   border-color: var(--c-navy);
@@ -297,6 +388,8 @@
   /* iOS hace zoom automático al enfocar un campo con font-size < 16px */
   .configuracion__tabla input[type="text"],
   .configuracion__tabla input[type="number"],
+  .configuracion__tabla input[type="date"],
+  .configuracion__tabla input[type="time"],
   .configuracion__nuevo input,
   .configuracion__nuevo select {
     font-size: 16px;
@@ -379,6 +472,13 @@
   text-transform: uppercase;
   letter-spacing: 0.12em;
   color: var(--c-muted);
+}
+
+.configuracion__subtitulo {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  color: var(--c-muted);
+  font-weight: 500;
 }
 
 .configuracion__tabs {

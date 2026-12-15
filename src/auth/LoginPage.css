@@ -126,6 +126,12 @@
   cursor: default;
 }
 
+/* El anillo de foco global es navy — invisible sobre este fondo oscuro. */
+.login__submit:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

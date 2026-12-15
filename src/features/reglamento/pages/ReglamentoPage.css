@@ -1,0 +1,236 @@
+/* src/features/reglamento/pages/ReglamentoPage.css */
+
+.reglamento {
+  --rg-navy: var(--stm-navy);
+  --rg-navy-dark: var(--stm-navy-dark);
+  --rg-green: var(--stm-green);
+  --rg-yellow: var(--stm-yellow);
+  --rg-bg: var(--background);
+  --rg-card: var(--card);
+  --rg-border: var(--card-border);
+  --rg-text: var(--card-text);
+  --rg-muted: var(--card-muted);
+  --rg-radius-lg: var(--radius-lg);
+  --rg-radius-md: var(--radius-md);
+  --rg-radius-pill: var(--radius-pill);
+  --rg-shadow: var(--shadow-card);
+  --rg-shadow-lg: var(--shadow-card-lg);
+
+  font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+  color: var(--rg-text);
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0.5rem clamp(1rem, 3vw, 2rem) 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.reglamento *,
+.reglamento *::before,
+.reglamento *::after {
+  box-sizing: border-box;
+}
+
+/* ==========================================================================
+   Hero — tarjeta con degradado de marca, icono y acciones
+   ========================================================================== */
+
+.reglamento__hero {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  background: linear-gradient(135deg, var(--rg-navy) 0%, var(--rg-navy-dark) 100%);
+  color: white;
+  border-radius: var(--rg-radius-lg);
+  padding: 1.25rem 1.5rem;
+  box-shadow: var(--rg-shadow-lg);
+  animation: reglamentoEntra 0.45s cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.reglamento__hero-icono {
+  flex-shrink: 0;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--rg-radius-md);
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(6px);
+}
+
+.reglamento__hero-icono svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.reglamento__hero-texto {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.reglamento__eyebrow {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: color-mix(in srgb, white 70%, var(--rg-yellow));
+}
+
+.reglamento__titulo {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: white;
+}
+
+.reglamento__subtitulo {
+  margin: 0;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.72);
+  font-weight: 600;
+}
+
+.reglamento__boton-descarga {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: none;
+  padding: 0.7rem 1.35rem;
+  border-radius: var(--rg-radius-pill);
+  font-weight: 700;
+  font-size: 0.82rem;
+  font-family: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  background: white;
+  color: var(--rg-navy);
+  box-shadow: 0 10px 20px -8px rgba(0, 0, 0, 0.35);
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.reglamento__boton-descarga:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+}
+
+.reglamento__boton-descarga svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   Visor del documento
+   ========================================================================== */
+
+.reglamento__visor-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: reglamentoEntra 0.55s 0.08s cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.reglamento__visor {
+  position: relative;
+  background: var(--rg-card);
+  border: 1px solid var(--rg-border);
+  border-radius: var(--rg-radius-lg);
+  box-shadow: var(--rg-shadow);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+
+  /* Proporción de una hoja carta (8.5" x 11") para que siempre se vea una
+     página completa, sin recortarla ni dejar espacio vacío de sobra. */
+  aspect-ratio: 8.5 / 11;
+  height: clamp(540px, 86dvh, 1200px);
+  max-height: 100%;
+  width: auto;
+  max-width: 100%;
+}
+
+.reglamento__visor-franja {
+  flex-shrink: 0;
+  height: 0.4rem;
+  background: linear-gradient(90deg, var(--rg-yellow), var(--rg-green) 50%, var(--rg-navy) 100%);
+}
+
+.reglamento__iframe {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: none;
+  display: block;
+}
+
+/* ==========================================================================
+   Animación de entrada
+   ========================================================================== */
+
+@keyframes reglamentoEntra {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reglamento__hero,
+  .reglamento__visor-wrap {
+    animation: none;
+  }
+}
+
+/* ==========================================================================
+   Responsive
+   ========================================================================== */
+
+@media (max-width: 700px) {
+  .reglamento__hero {
+    flex-wrap: wrap;
+    padding: 1.1rem 1.25rem 1.3rem;
+  }
+
+  .reglamento__boton-descarga {
+    width: 100%;
+    justify-content: center;
+    padding: 0.85rem 1.3rem;
+    order: 3;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .reglamento__hero-icono {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  .reglamento__hero-icono svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .reglamento__titulo {
+    font-size: 1.15rem;
+  }
+
+  .reglamento__visor {
+    height: clamp(460px, 72dvh, 900px);
+    border-radius: var(--rg-radius-md);
+  }
+}

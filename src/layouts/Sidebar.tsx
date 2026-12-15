@@ -66,17 +66,7 @@ const MODULOS = [
       </svg>
     ),
   },
-  {
-    to: "/asistencia",
-    label: "Asistencia",
-    roles: ["RRHH"],
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7v5l3 3" />
-      </svg>
-    ),
-  },
+  // Asistencia desactivada temporalmente — ver nota en router.tsx.
   {
     to: "/equipo",
     label: "Mi equipo",
@@ -112,6 +102,18 @@ const MODULOS = [
     ),
   },
     {
+    to: "/reglamento",
+    label: "Reglamento Interno",
+    roles: ["RRHH", "ENCARGADO_AREA", "PERSONAL"],
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M14 3v4a1 1 0 0 0 1 1h4" />
+        <path d="M6 21a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8l5 5v11a2 2 0 0 1-2 2Z" />
+        <path d="M8 13h8M8 17h5" />
+      </svg>
+    ),
+  },
+  {
     to: "/mi-cuenta",
     label: "Mi cuenta",
     roles: ["RRHH", "ENCARGADO_AREA", "PERSONAL"],
@@ -122,7 +124,7 @@ const MODULOS = [
       </svg>
     ),
   },
-  
+
   {
     to: "/configuracion",
     label: "Configuración",

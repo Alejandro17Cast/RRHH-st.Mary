@@ -9,6 +9,7 @@ import type {
   DuracionPermiso,
   MotivoPermiso,
 } from "../features/formulario/api";
+import { leerFecha } from "./format";
 
 const DURACION_LABEL: Record<DuracionPermiso, string> = {
   HORAS: "Horas",
@@ -46,7 +47,7 @@ function texto(valor: string | null | undefined, vacio = "—") {
 /** Fecha: valida que sea parseable antes de formatear; si no, cae al valor por defecto. */
 function fecha(valor: string | null | undefined, vacio = "—") {
   if (!valor) return vacio;
-  const d = new Date(valor);
+  const d = leerFecha(valor);
   if (Number.isNaN(d.getTime())) return vacio;
   return d.toLocaleDateString("es-NI");
 }
