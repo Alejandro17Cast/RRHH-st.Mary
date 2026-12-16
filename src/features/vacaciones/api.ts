@@ -4,7 +4,7 @@ import { leerFecha } from "../../utils/format";
 
 export type Movimiento = {
   id: string;
-  tipo: "DEVENGO" | "DESCANSO" | "AJUSTE" | "ANULACION" | "CAMBIO_TIPO";
+  tipo: "DEVENGO" | "DESCANSO" | "PERMISO" | "AJUSTE" | "ANULACION" | "CAMBIO_TIPO";
   cantidad: number;
   fecha: string;
   descripcion: string | null;
@@ -72,7 +72,7 @@ export async function obtenerResumenSaldo(colaboradorId: string): Promise<Resume
       .from("movimientos_vacaciones")
       .select("cantidad")
       .eq("colaborador_id", colaboradorId)
-      .eq("tipo", "DESCANSO")
+      .in("tipo", ["DESCANSO", "PERMISO"])
       .gte("fecha", inicioAnio)
       .lte("fecha", finAnio),
     supabase

@@ -151,7 +151,7 @@ export function plantillaNuevaSolicitud(d: DetalleNuevaSolicitud): string {
 export type DetalleDecision = {
   logoUrl: string;
   aprobada: boolean;
-  quienDecide: "ENCARGADO DE ÁREA" | "RECURSOS HUMANOS";
+  quienDecide: "ENCARGADO DE ÁREA" | "RECURSOS HUMANOS" | "DIRECCIÓN";
   nombreQuienDecide: string;
   motivoRechazo?: string | null;
   esFinal: boolean;

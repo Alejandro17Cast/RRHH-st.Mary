@@ -234,22 +234,30 @@ function agregarHojaColaborador(
   const hoja = workbook.addWorksheet(nombreHoja);
 
   // Columna A ancha de sobra para el logo (36px) sin invadir la columna B.
-  hoja.columns = [{ width: 7 }, { width: 20 }, { width: 13 }, { width: 13 }, { width: 11 }, { width: 16 }];
+  hoja.columns = [
+    { width: 7 },
+    { width: 20 },
+    { width: 13 },
+    { width: 13 },
+    { width: 13 },
+    { width: 11 },
+    { width: 16 },
+  ];
 
   pintarEncabezadoMarca(hoja, {
-    ultimaColumna: 6,
+    ultimaColumna: 7,
     titulo: `Reporte de vacaciones ${anio}`,
     subtitulo: `${persona.nombre} · ${persona.codigo} · ${persona.areaNombre}`,
     logoId,
   });
 
-  hoja.mergeCells(FILA_SALDO_INICIAL, 2, FILA_SALDO_INICIAL, 5);
+  hoja.mergeCells(FILA_SALDO_INICIAL, 2, FILA_SALDO_INICIAL, 6);
   const celdaEtiquetaSaldo = hoja.getCell(FILA_SALDO_INICIAL, 2);
   celdaEtiquetaSaldo.value = `Saldo inicial al 1 de enero de ${anio}`;
   celdaEtiquetaSaldo.font = { bold: true, size: 10, color: { argb: GRIS_TEXTO } };
   celdaEtiquetaSaldo.alignment = { vertical: "middle" };
 
-  const celdaValorSaldo = hoja.getCell(FILA_SALDO_INICIAL, 6);
+  const celdaValorSaldo = hoja.getCell(FILA_SALDO_INICIAL, 7);
   celdaValorSaldo.value = persona.saldoInicial;
   celdaValorSaldo.numFmt = "0.0";
   celdaValorSaldo.font = {
@@ -260,7 +268,7 @@ function agregarHojaColaborador(
   celdaValorSaldo.alignment = { vertical: "middle", horizontal: "right" };
   hoja.getRow(FILA_SALDO_INICIAL).height = 20;
 
-  const encabezadosMes = ["Mes", "Devengado", "Descansado", "Ajuste", "Saldo acumulado"];
+  const encabezadosMes = ["Mes", "Devengado", "Descansado", "Permiso", "Ajuste", "Saldo acumulado"];
   encabezadosMes.forEach((texto, i) => {
     const celda = hoja.getCell(FILA_ENCABEZADO_TABLA, i + 2);
     celda.value = texto;
@@ -285,16 +293,19 @@ function agregarHojaColaborador(
     const celdaDescansado = filaExcel.getCell(4);
     celdaDescansado.value = fila.descansado;
 
-    const celdaAjuste = filaExcel.getCell(5);
+    const celdaPermiso = filaExcel.getCell(5);
+    celdaPermiso.value = fila.permiso;
+
+    const celdaAjuste = filaExcel.getCell(6);
     celdaAjuste.value = fila.ajuste;
 
-    const celdaSaldo = filaExcel.getCell(6);
+    const celdaSaldo = filaExcel.getCell(7);
     celdaSaldo.value = {
-      formula: `F${filaAnterior}+C${numeroFila}-D${numeroFila}+E${numeroFila}`,
+      formula: `G${filaAnterior}+C${numeroFila}+D${numeroFila}+E${numeroFila}+F${numeroFila}`,
       result: fila.saldoAcumulado,
     };
 
-    [celdaMes, celdaDevengado, celdaDescansado, celdaAjuste, celdaSaldo].forEach((celda, i) => {
+    [celdaMes, celdaDevengado, celdaDescansado, celdaPermiso, celdaAjuste, celdaSaldo].forEach((celda, i) => {
       celda.border = BORDE_DELGADO;
       celda.font = { size: 9 };
       celda.alignment = { horizontal: i === 0 ? "left" : "right" };
@@ -322,24 +333,35 @@ function agregarHojaColaborador(
     result: persona.totalDescansado,
   };
 
-  const celdaTotalAjuste = filaTotal.getCell(5);
-  celdaTotalAjuste.value = {
+  const celdaTotalPermiso = filaTotal.getCell(5);
+  celdaTotalPermiso.value = {
     formula: `SUM(E${primeraFilaMes}:E${ultimaFilaMes})`,
+    result: persona.totalPermiso,
+  };
+
+  const celdaTotalAjuste = filaTotal.getCell(6);
+  celdaTotalAjuste.value = {
+    formula: `SUM(F${primeraFilaMes}:F${ultimaFilaMes})`,
     result: persona.totalAjuste,
   };
 
-  const celdaTotalSaldo = filaTotal.getCell(6);
-  celdaTotalSaldo.value = { formula: `F${ultimaFilaMes}`, result: persona.saldoFinal };
+  const celdaTotalSaldo = filaTotal.getCell(7);
+  celdaTotalSaldo.value = { formula: `G${ultimaFilaMes}`, result: persona.saldoFinal };
 
-  [celdaEtiquetaTotal, celdaTotalDevengado, celdaTotalDescansado, celdaTotalAjuste, celdaTotalSaldo].forEach(
-    (celda, i) => {
-      celda.font = { bold: true, size: 9 };
-      celda.border = BORDE_DELGADO;
-      celda.alignment = { horizontal: i === 0 ? "left" : "right" };
-      if (i > 0) celda.numFmt = "0.0";
-      celda.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEDEEF2" } };
-    }
-  );
+  [
+    celdaEtiquetaTotal,
+    celdaTotalDevengado,
+    celdaTotalDescansado,
+    celdaTotalPermiso,
+    celdaTotalAjuste,
+    celdaTotalSaldo,
+  ].forEach((celda, i) => {
+    celda.font = { bold: true, size: 9 };
+    celda.border = BORDE_DELGADO;
+    celda.alignment = { horizontal: i === 0 ? "left" : "right" };
+    if (i > 0) celda.numFmt = "0.0";
+    celda.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEDEEF2" } };
+  });
 
   let filaActual = FILA_TITULO_VACACIONES;
   const celdaTituloVac = hoja.getCell(filaActual, 2);

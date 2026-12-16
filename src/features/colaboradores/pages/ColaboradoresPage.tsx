@@ -33,6 +33,8 @@ type FormularioEdicion = {
   jefeInmediatoId: string;
   activo: boolean;
   categoriaEvaluacionId: string;
+  esDirector: boolean;
+  fechaIngreso: string;
 };
 
 const CODIGO_REGEX = /^(AC|AD)\d{3,4}$/;
@@ -212,6 +214,8 @@ export function ColaboradoresPage() {
       jefeInmediatoId: c.jefeInmediatoId ?? "",
       activo: c.activo,
       categoriaEvaluacionId: c.categoriaEvaluacionId ?? "",
+      esDirector: c.esDirector,
+      fechaIngreso: c.fechaIngreso ?? "",
     });
   }
 
@@ -596,6 +600,14 @@ export function ColaboradoresPage() {
                                 ))}
                             </select>
                           </label>
+                          <label className="colaboradores__campo">
+                            Fecha de ingreso
+                            <input
+                              type="date"
+                              value={editForm.fechaIngreso}
+                              onChange={(e) => setEditForm({ ...editForm, fechaIngreso: e.target.value })}
+                            />
+                          </label>
                           <label className="colaboradores__campo colaboradores__campo--checkbox">
                             <input
                               type="checkbox"
@@ -603,6 +615,14 @@ export function ColaboradoresPage() {
                               onChange={(e) => setEditForm({ ...editForm, activo: e.target.checked })}
                             />
                             Activo
+                          </label>
+                          <label className="colaboradores__campo colaboradores__campo--checkbox">
+                            <input
+                              type="checkbox"
+                              checked={editForm.esDirector}
+                              onChange={(e) => setEditForm({ ...editForm, esDirector: e.target.checked })}
+                            />
+                            Es Director (ve y decide las solicitudes especiales de todo el colegio)
                           </label>
 
                           <button

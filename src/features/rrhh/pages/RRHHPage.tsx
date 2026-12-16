@@ -8,15 +8,15 @@ import {
   aprobarSolicitudFinal,
   rechazarSolicitudFinal,
   registrarAjusteSaldo,
+  deducirPermiso,
   crearSolicitudSubsidio,
   eliminarSolicitudSubsidio,
   restaurarSolicitudSubsidio,
   actualizarConstanciaSubsidio,
   diasSubsidio,
   estaVigenteSubsidio,
-  calcularCierreMensual,
-  ejecutarCierreMensual,
   revertirDecisionFinal,
+  marcarSolicitudEspecial,
   eliminarMovimientosVacaciones,
   obtenerRevisionEvaluaciones,
   obtenerEvaluacionesDeColaborador,
@@ -24,7 +24,6 @@ import {
   type SolicitudParaRRHH,
   type SolicitudCompleta,
   type FilaRevisionEvaluacion,
-  type FilaCierreMensual,
   type FilaEvaluacionColaborador,
 } from "../api";
 import { obtenerPeriodosEvaluacion, type PeriodoEvaluacion } from "../../configuracion/api";
@@ -95,33 +94,8 @@ const ESTADO_LABEL: Record<string, string> = {
   RECHAZADA: "Rechazada",
   CANCELADA: "Cancelada",
   DISFRUTADA: "Disfrutada",
+  ESPECIAL: "En espera de Dirección",
 };
-
-const MES_LABEL = [
-  "Enero",
-  "Febrero",
-  "Marzo",
-  "Abril",
-  "Mayo",
-  "Junio",
-  "Julio",
-  "Agosto",
-  "Septiembre",
-  "Octubre",
-  "Noviembre",
-  "Diciembre",
-];
-
-function mesAnteriorAHoy(): { anio: number; mes: number } {
-  const hoy = new Date();
-  let anio = hoy.getFullYear();
-  let mes = hoy.getMonth(); // getMonth() es 0-11, así que ya es el mes anterior en base 1
-  if (mes === 0) {
-    mes = 12;
-    anio -= 1;
-  }
-  return { anio, mes };
-}
 
 const ROL_OPCIONES: { valor: RolColaborador; etiqueta: string }[] = [
   { valor: "PERSONAL", etiqueta: "Trabajador" },
@@ -143,6 +117,8 @@ type FormularioEdicion = {
   jefeInmediatoId: string;
   activo: boolean;
   categoriaEvaluacionId: string;
+  esDirector: boolean;
+  fechaIngreso: string;
 };
 
 function extraerMensaje(err: unknown, fallback: string): string {
@@ -191,6 +167,7 @@ export function RRHHPage() {
   const [motivoRechazo, setMotivoRechazo] = useState("");
   const [errorAccion, setErrorAccion] = useState("");
   const [errorPdfId, setErrorPdfId] = useState<string | null>(null);
+  const [deduciendoPermisoId, setDeduciendoPermisoId] = useState<string | null>(null);
 
   // --- Deshacer la última operación (cierre mensual, ajuste, aprobación) ---
   const [deshacer, setDeshacer] = useState<{ texto: string; accion: () => Promise<void> } | null>(null);
@@ -206,15 +183,6 @@ export function RRHHPage() {
   const [ajusteCantidad, setAjusteCantidad] = useState("");
   const [ajusteMotivo, setAjusteMotivo] = useState("");
   const [enviandoAjuste, setEnviandoAjuste] = useState(false);
-
-  // --- Cierre mensual de vacaciones (devengo) ---
-  const [cierreAnio, setCierreAnio] = useState(() => mesAnteriorAHoy().anio);
-  const [cierreMes, setCierreMes] = useState(() => mesAnteriorAHoy().mes);
-  const [cierreFilas, setCierreFilas] = useState<FilaCierreMensual[] | null>(null);
-  const [calculandoCierre, setCalculandoCierre] = useState(false);
-  const [ejecutandoCierre, setEjecutandoCierre] = useState(false);
-  const [mensajeCierre, setMensajeCierre] = useState("");
-  const [errorCierre, setErrorCierre] = useState("");
 
   // --- Pestaña Subsidios ---
   const [subsidioColaboradorId, setSubsidioColaboradorId] = useState("");
@@ -424,6 +392,26 @@ export function RRHHPage() {
     }
   }
 
+  async function handleMarcarEspecial(
+    id: string,
+    colaboradorNombre: string,
+    estadoAnterior: "PENDIENTE" | "APROBADA_AREA"
+  ) {
+    setProcesando(id);
+    try {
+      await marcarSolicitudEspecial(id);
+      setDeshacer({
+        texto: `Solicitud de ${colaboradorNombre} derivada a Dirección.`,
+        accion: () => revertirDecisionFinal(id, estadoAnterior),
+      });
+      await cargarTodo();
+    } catch (err) {
+      setErrorAccion(extraerMensaje(err, "No se pudo derivar la solicitud a Dirección."));
+    } finally {
+      setProcesando(null);
+    }
+  }
+
   const colaboradoresObjetivoAjuste = useMemo(() => {
     if (ajusteModo === "colaborador") {
       return colaboradores.filter((c) => c.id === ajusteColaboradorId);
@@ -489,48 +477,6 @@ export function RRHHPage() {
       setErrorAccion(extraerMensaje(err, "No se pudo registrar el ajuste."));
     } finally {
       setEnviandoAjuste(false);
-    }
-  }
-
-  async function handleCalcularCierre() {
-    setErrorCierre("");
-    setMensajeCierre("");
-    setCalculandoCierre(true);
-    try {
-      const filas = await calcularCierreMensual(cierreAnio, cierreMes);
-      setCierreFilas(filas);
-    } catch (err) {
-      setCierreFilas(null);
-      setErrorCierre(extraerMensaje(err, "No se pudo calcular el cierre del mes."));
-    } finally {
-      setCalculandoCierre(false);
-    }
-  }
-
-  async function handleConfirmarCierre() {
-    if (!cierreFilas) return;
-    setErrorCierre("");
-    setMensajeCierre("");
-    setEjecutandoCierre(true);
-    try {
-      const { cantidad, ids } = await ejecutarCierreMensual(cierreAnio, cierreMes, cierreFilas);
-      setMensajeCierre(
-        cantidad > 0
-          ? `Se registró el devengo de ${cantidad} colaborador(es) para ${MES_LABEL[cierreMes - 1]} ${cierreAnio}.`
-          : "No había colaboradores pendientes de cierre para ese mes."
-      );
-      if (cantidad > 0) {
-        setDeshacer({
-          texto: `Devengo de ${MES_LABEL[cierreMes - 1]} ${cierreAnio} registrado para ${cantidad} colaborador(es).`,
-          accion: () => eliminarMovimientosVacaciones(ids),
-        });
-      }
-      setCierreFilas(null);
-      await cargarTodo();
-    } catch (err) {
-      setErrorCierre(extraerMensaje(err, "No se pudo registrar el cierre del mes."));
-    } finally {
-      setEjecutandoCierre(false);
     }
   }
 
@@ -634,6 +580,23 @@ export function RRHHPage() {
     });
   }
 
+  async function handleDeducirPermiso(solicitud: SolicitudCompleta) {
+    setErrorAccion("");
+    setDeduciendoPermisoId(solicitud.id);
+    try {
+      const movimientoId = await deducirPermiso(solicitud.id);
+      setDeshacer({
+        texto: `Permiso de ${solicitud.colaboradorNombre} deducido del saldo.`,
+        accion: () => eliminarMovimientosVacaciones([movimientoId]),
+      });
+      await cargarTodo();
+    } catch (err) {
+      setErrorAccion(extraerMensaje(err, "No se pudo deducir el permiso."));
+    } finally {
+      setDeduciendoPermisoId(null);
+    }
+  }
+
   function mostrarExitoColaboradores(texto: string) {
     setMensajeExitoColaboradores(texto);
     setErrorColaboradores("");
@@ -692,6 +655,8 @@ export function RRHHPage() {
       jefeInmediatoId: c.jefeInmediatoId ?? "",
       activo: c.activo,
       categoriaEvaluacionId: c.categoriaEvaluacionId ?? "",
+      esDirector: c.esDirector,
+      fechaIngreso: c.fechaIngreso ?? "",
     });
   }
 
@@ -969,6 +934,9 @@ export function RRHHPage() {
                       </p>
                       <p className="rrhh__solicitud-origen">{ESTADO_ORIGEN_LABEL[s.estado]}</p>
                       {s.observaciones && <p className="rrhh__solicitud-obs">{s.observaciones}</p>}
+                      {s.directorRecibido && (
+                        <span className="rrhh__badge rrhh__badge--especial">Visto por Dirección</span>
+                      )}
                       {estaEscalada && (
                         <p className="rrhh__escalada">
                           <IconoAdvertencia />
@@ -1000,6 +968,14 @@ export function RRHHPage() {
                             onClick={() => setRechazoAbiertoId(rechazoAbiertoId === s.id ? null : s.id)}
                           >
                             Rechazar
+                          </button>
+                          <button
+                            type="button"
+                            className="rrhh__boton-especial"
+                            disabled={procesando === s.id}
+                            onClick={() => void handleMarcarEspecial(s.id, s.colaboradorNombre, s.estado)}
+                          >
+                            Solicitud especial
                           </button>
                         </div>
 
@@ -1096,6 +1072,11 @@ export function RRHHPage() {
                         <span className={`rrhh__badge rrhh__badge--${s.estado.toLowerCase()}`}>
                           {ESTADO_LABEL[s.estado] ?? s.estado}
                         </span>
+                        {s.director_recibido && (
+                          <span className="rrhh__badge rrhh__badge--especial rrhh__badge--secundario">
+                            Visto por Dirección
+                          </span>
+                        )}
                       </td>
                       <td data-label="Acciones">
                         <button
@@ -1105,6 +1086,20 @@ export function RRHHPage() {
                         >
                           {errorPdfId === s.id ? "Reintentar" : "Descargar PDF"}
                         </button>
+                        {s.tipo === "PERMISO" && s.estado === "APROBADA" && s.duracion !== "HORAS" && (
+                          s.permisoDeducido ? (
+                            <span className="rrhh__badge rrhh__badge--aprobada">Deducido</span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="rrhh__boton-aprobar"
+                              disabled={deduciendoPermisoId === s.id}
+                              onClick={() => handleDeducirPermiso(s)}
+                            >
+                              {deduciendoPermisoId === s.id ? "Deduciendo…" : "Deducir"}
+                            </button>
+                          )
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -1116,116 +1111,6 @@ export function RRHHPage() {
       )}
 
       {tab === "ajuste" && (
-        <>
-        <section className="rrhh__seccion">
-          <div className="rrhh__seccion-encabezado">
-            <span className="rrhh__seccion-icono"><IconoCalendario /></span>
-            <div>
-              <h2 className="rrhh__titulo">Cierre mensual de vacaciones (devengo)</h2>
-              <p className="rrhh__ayuda-ajuste">
-                Registra el devengo del mes para todos los colaboradores activos. Si alguien tuvo
-                subsidio (reposo médico INSS) ese mes, su devengo se reduce proporcionalmente por los
-                días de subsidio dentro del mes.
-              </p>
-            </div>
-          </div>
-
-          <div className="rrhh__ajuste-modo">
-            <label className="rrhh__campo">
-              Mes
-              <select
-                value={cierreMes}
-                onChange={(e) => {
-                  setCierreMes(Number(e.target.value));
-                  setCierreFilas(null);
-                }}
-              >
-                {MES_LABEL.map((nombre, i) => (
-                  <option key={nombre} value={i + 1}>
-                    {nombre}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="rrhh__campo">
-              Año
-              <input
-                type="number"
-                value={cierreAnio}
-                onChange={(e) => {
-                  setCierreAnio(Number(e.target.value));
-                  setCierreFilas(null);
-                }}
-              />
-            </label>
-
-            <button
-              type="button"
-              className="rrhh__boton-aprobar"
-              disabled={calculandoCierre}
-              onClick={handleCalcularCierre}
-            >
-              {calculandoCierre ? "Calculando…" : "Calcular"}
-            </button>
-          </div>
-
-          {errorCierre && <p role="alert" className="rrhh__error-accion">{errorCierre}</p>}
-          {mensajeCierre && <p role="status" className="rrhh__colab-exito">{mensajeCierre}</p>}
-
-          {cierreFilas && (
-            <>
-              <div className="rrhh__tabla-wrap">
-                <table className="rrhh__tabla">
-                  <thead>
-                    <tr>
-                      <th>Colaborador</th>
-                      <th>Devengo base</th>
-                      <th>Días subsidio</th>
-                      <th>Descuento</th>
-                      <th>Devengo neto</th>
-                      <th>Estado</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {cierreFilas.map((f) => (
-                      <tr key={f.colaboradorId}>
-                        <td data-label="Colaborador">
-                          {f.codigo} — {f.nombre}
-                        </td>
-                        <td data-label="Devengo base">{formatDias(f.devengoBase)}</td>
-                        <td data-label="Días subsidio">{f.diasSubsidio || "—"}</td>
-                        <td data-label="Descuento">
-                          {f.descuentoSubsidio > 0 ? `-${formatDias(f.descuentoSubsidio)}` : "—"}
-                        </td>
-                        <td data-label="Devengo neto">{formatDias(f.devengoNeto)}</td>
-                        <td data-label="Estado">
-                          <span
-                            className={`rrhh__badge rrhh__badge--${f.yaCerrado ? "aprobada" : "pendiente"}`}
-                          >
-                            {f.yaCerrado ? "Ya cerrado" : "Pendiente"}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <button
-                type="button"
-                className="rrhh__boton-aprobar"
-                disabled={ejecutandoCierre || cierreFilas.every((f) => f.yaCerrado)}
-                onClick={handleConfirmarCierre}
-              >
-                {ejecutandoCierre
-                  ? "Guardando…"
-                  : `Cerrar ${MES_LABEL[cierreMes - 1]} ${cierreAnio}`}
-              </button>
-            </>
-          )}
-        </section>
-
         <section className="rrhh__seccion">
           <div className="rrhh__seccion-encabezado">
             <span className="rrhh__seccion-icono"><IconoAjuste /></span>
@@ -1343,7 +1228,6 @@ export function RRHHPage() {
             </button>
           </form>
         </section>
-        </>
       )}
 
       {tab === "subsidios" && (
@@ -1824,6 +1708,14 @@ export function RRHHPage() {
                                     ))}
                                 </select>
                               </label>
+                              <label className="rrhh__campo">
+                                Fecha de ingreso
+                                <input
+                                  type="date"
+                                  value={editForm.fechaIngreso}
+                                  onChange={(e) => setEditForm({ ...editForm, fechaIngreso: e.target.value })}
+                                />
+                              </label>
                               <label className="rrhh__campo rrhh__campo--checkbox">
                                 <input
                                   type="checkbox"
@@ -1831,6 +1723,14 @@ export function RRHHPage() {
                                   onChange={(e) => setEditForm({ ...editForm, activo: e.target.checked })}
                                 />
                                 Activo
+                              </label>
+                              <label className="rrhh__campo rrhh__campo--checkbox">
+                                <input
+                                  type="checkbox"
+                                  checked={editForm.esDirector}
+                                  onChange={(e) => setEditForm({ ...editForm, esDirector: e.target.checked })}
+                                />
+                                Es Director (ve y decide las solicitudes especiales de todo el colegio)
                               </label>
 
                               <button

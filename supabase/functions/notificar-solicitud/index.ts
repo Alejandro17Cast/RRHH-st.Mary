@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
 
     const { data: solicitante, error: errorSolicitante } = await admin
       .from("colaboradores")
-      .select("id, nombre, correo, rol, area_id, jefe_inmediato_id")
+      .select("id, nombre, correo, rol, area_id, jefe_inmediato_id, es_director")
       .eq("id", user.id)
       .single();
     if (errorSolicitante || !solicitante) return json({ error: "No se encontró tu perfil." }, 403);
@@ -163,7 +163,7 @@ Deno.serve(async (req) => {
 
     if (tipo === "decision") {
       const { decision } = body as {
-        decision?: { aprobada: boolean; quienDecide: "AREA" | "RRHH"; motivoRechazo?: string };
+        decision?: { aprobada: boolean; quienDecide: "AREA" | "RRHH" | "DIRECTOR"; motivoRechazo?: string };
       };
       if (!decision) return json({ error: "Falta decision." }, 400);
 
@@ -172,6 +172,9 @@ Deno.serve(async (req) => {
       }
       if (decision.quienDecide === "AREA" && !["ENCARGADO_AREA", "RRHH"].includes(solicitante.rol)) {
         return json({ error: "Solo un encargado de área o RRHH puede notificar esta decisión." }, 403);
+      }
+      if (decision.quienDecide === "DIRECTOR" && !solicitante.es_director) {
+        return json({ error: "Solo Dirección puede notificar esta decisión." }, 403);
       }
 
       if (!solicitud.email_thread_id) {
@@ -186,13 +189,19 @@ Deno.serve(async (req) => {
         return json({ ok: true, omitido: "No hay destinatarios para la respuesta." });
       }
 
+      const QUIEN_DECIDE_LABEL = {
+        RRHH: "RECURSOS HUMANOS",
+        AREA: "ENCARGADO DE ÁREA",
+        DIRECTOR: "DIRECCIÓN",
+      } as const;
+
       const html = plantillaDecision({
         logoUrl,
         aprobada: decision.aprobada,
-        quienDecide: decision.quienDecide === "RRHH" ? "RECURSOS HUMANOS" : "ENCARGADO DE ÁREA",
+        quienDecide: QUIEN_DECIDE_LABEL[decision.quienDecide],
         nombreQuienDecide: solicitante.nombre,
         motivoRechazo: decision.motivoRechazo,
-        esFinal: decision.quienDecide === "RRHH",
+        esFinal: decision.quienDecide === "RRHH" || decision.quienDecide === "DIRECTOR",
       });
 
       const asuntoBase = `Solicitud de ${solicitud.tipo === "VACACIONES" ? "vacaciones" : "permiso"} — ${colaboradorSolicitud.nombre}`;

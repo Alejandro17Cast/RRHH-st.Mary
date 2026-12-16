@@ -427,6 +427,11 @@
 .formulario__badge--rechazada { background: var(--f-rose-soft); color: var(--f-rose-ink); }
 .formulario__badge--cancelada { background: var(--f-grey-soft); color: var(--f-grey-ink); }
 .formulario__badge--disfrutada { background: var(--f-cyan-soft); color: var(--f-cyan-ink); }
+.formulario__badge--especial { background: color-mix(in srgb, var(--f-navy) 14%, white); color: var(--f-navy); }
+
+.formulario__badge--secundario {
+  margin-left: 0.4rem;
+}
 
 .formulario__acciones {
   display: flex;

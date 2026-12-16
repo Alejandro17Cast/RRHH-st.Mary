@@ -178,6 +178,7 @@ export type PersonaParaEvaluar = {
   categoriaEvaluacionId: string | null;
   categoriaEvaluacionNombre: string | null;
   respuestaId: string | null;
+  autoevaluacionId: string | null;
 };
 
 /** Colaboradores a mi cargo (jefe_inmediato_id = yo), o todos los activos si soy RRHH, con su estado en el periodo dado. */
@@ -204,22 +205,35 @@ export async function obtenerMiEquipoParaEvaluar(
   if (error) throw error;
   if (!colaboradores || colaboradores.length === 0) return [];
 
-  const { data: formulariosEncargado, error: errorFormularios } = await supabase
+  const { data: formularios, error: errorFormularios } = await supabase
     .from("formularios_evaluacion")
-    .select("id")
-    .eq("modo", "EVALUACION_ENCARGADO");
+    .select("id, modo")
+    .in("modo", ["EVALUACION_ENCARGADO", "AUTOEVALUACION"]);
   if (errorFormularios) throw errorFormularios;
-  const idsFormularioEncargado = (formulariosEncargado ?? []).map((f) => f.id);
+  const idsFormularioEncargado = (formularios ?? []).filter((f) => f.modo === "EVALUACION_ENCARGADO").map((f) => f.id);
+  const idsFormularioAuto = (formularios ?? []).filter((f) => f.modo === "AUTOEVALUACION").map((f) => f.id);
 
-  const { data: respuestas, error: errorRespuestas } = await supabase
-    .from("respuestas_evaluacion")
-    .select("id, colaborador_evaluado_id")
-    .eq("periodo_id", periodoId)
-    .eq("colaborador_evaluador_id", miId)
-    .in("formulario_id", idsFormularioEncargado.length > 0 ? idsFormularioEncargado : [""]);
+  const idsEquipo = colaboradores.map((c) => c.id);
+
+  const [{ data: respuestas, error: errorRespuestas }, { data: autoevaluaciones, error: errorAuto }] = await Promise.all([
+    supabase
+      .from("respuestas_evaluacion")
+      .select("id, colaborador_evaluado_id")
+      .eq("periodo_id", periodoId)
+      .eq("colaborador_evaluador_id", miId)
+      .in("formulario_id", idsFormularioEncargado.length > 0 ? idsFormularioEncargado : [""]),
+    supabase
+      .from("respuestas_evaluacion")
+      .select("id, colaborador_evaluado_id")
+      .eq("periodo_id", periodoId)
+      .in("colaborador_evaluado_id", idsEquipo)
+      .in("formulario_id", idsFormularioAuto.length > 0 ? idsFormularioAuto : [""]),
+  ]);
   if (errorRespuestas) throw errorRespuestas;
+  if (errorAuto) throw errorAuto;
 
   const respuestaPorEvaluado = new Map((respuestas ?? []).map((r) => [r.colaborador_evaluado_id, r.id]));
+  const autoevaluacionPorEvaluado = new Map((autoevaluaciones ?? []).map((r) => [r.colaborador_evaluado_id, r.id]));
 
   return colaboradores.map((c) => ({
     colaboradorId: c.id,
@@ -229,6 +243,7 @@ export async function obtenerMiEquipoParaEvaluar(
     categoriaEvaluacionNombre:
       unoDeRelacion(c.categorias_evaluacion as { nombre: string } | { nombre: string }[] | null)?.nombre ?? null,
     respuestaId: respuestaPorEvaluado.get(c.id) ?? null,
+    autoevaluacionId: autoevaluacionPorEvaluado.get(c.id) ?? null,
   }));
 }
 

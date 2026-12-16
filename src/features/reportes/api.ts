@@ -288,6 +288,7 @@ export type FilaDesgloceMes = {
   mes: number;
   devengado: number;
   descansado: number;
+  permiso: number;
   ajuste: number;
   saldoAcumulado: number;
 };
@@ -301,6 +302,7 @@ export type DesgloceAnualColaborador = {
   meses: FilaDesgloceMes[];
   totalDevengado: number;
   totalDescansado: number;
+  totalPermiso: number;
   totalAjuste: number;
   saldoFinal: number;
   vacacionesDelAnio: { fechaInicio: string; fechaFin: string; dias: number }[];
@@ -365,6 +367,7 @@ export async function obtenerDesgloceAnual(
       mes: i + 1,
       devengado: 0,
       descansado: 0,
+      permiso: 0,
       ajuste: 0,
       saldoAcumulado: 0,
     }));
@@ -373,20 +376,26 @@ export async function obtenerDesgloceAnual(
       const fila = meses[m.mes - 1];
       if (m.tipo === "DEVENGO") fila.devengado += m.cantidad;
       else if (m.tipo === "DESCANSO") fila.descansado += m.cantidad;
+      else if (m.tipo === "PERMISO") fila.permiso += m.cantidad;
       else fila.ajuste += m.cantidad;
     }
 
     const totalDevengado = meses.reduce((acc, f) => acc + f.devengado, 0);
     const totalDescansado = meses.reduce((acc, f) => acc + f.descansado, 0);
+    const totalPermiso = meses.reduce((acc, f) => acc + f.permiso, 0);
     const totalAjuste = meses.reduce((acc, f) => acc + f.ajuste, 0);
     const saldoActual = saldoPorId.get(c.id) ?? 0;
-    const saldoInicial = saldoActual - totalDevengado + totalDescansado - totalAjuste;
+    // descansado y permiso ya vienen con signo negativo (son descuentos), así
+    // que saldoActual = saldoInicial + devengado + descansado + permiso + ajuste
+    // despeja directo, sin restar dos veces el mismo signo (bug anterior).
+    const saldoInicial = saldoActual - totalDevengado - totalDescansado - totalPermiso - totalAjuste;
 
     let acumulado = saldoInicial;
     for (const fila of meses) {
-      acumulado = acumulado + fila.devengado - fila.descansado + fila.ajuste;
+      acumulado = acumulado + fila.devengado + fila.descansado + fila.permiso + fila.ajuste;
       fila.devengado = Math.round(fila.devengado * 100) / 100;
       fila.descansado = Math.round(fila.descansado * 100) / 100;
+      fila.permiso = Math.round(fila.permiso * 100) / 100;
       fila.ajuste = Math.round(fila.ajuste * 100) / 100;
       fila.saldoAcumulado = Math.round(acumulado * 100) / 100;
     }
@@ -402,6 +411,7 @@ export async function obtenerDesgloceAnual(
       meses,
       totalDevengado: Math.round(totalDevengado * 100) / 100,
       totalDescansado: Math.round(totalDescansado * 100) / 100,
+      totalPermiso: Math.round(totalPermiso * 100) / 100,
       totalAjuste: Math.round(totalAjuste * 100) / 100,
       saldoFinal: Math.round(saldoActual * 100) / 100,
       vacacionesDelAnio: (vacacionesPorColaborador.get(c.id) ?? []).sort((a, b) =>

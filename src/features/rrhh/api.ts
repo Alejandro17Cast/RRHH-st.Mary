@@ -1,7 +1,7 @@
 import type { Solicitud } from "../formulario/api";
 import { supabase } from "../../lib/supabase";
 import { unoDeRelacion } from "../../utils/supabase-helpers";
-import { aFechaISO, formatDias } from "../../utils/format";
+import { aFechaISO } from "../../utils/format";
 import type { RolColaborador } from "../colaboradores/api";
 import { notificarDecisionSolicitud } from "../../lib/notificaciones";
 export type PanelGeneral = {
@@ -85,13 +85,14 @@ export type SolicitudParaRRHH = {
   motivoPermiso: string | null;
   observaciones: string | null;
   creadoEn: string;
+  directorRecibido: boolean;
 };
 
 export async function obtenerSolicitudesParaRRHH(): Promise<SolicitudParaRRHH[]> {
   const { data, error } = await supabase
     .from("solicitudes")
     .select(
-      "id, colaborador_id, tipo, estado, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, duracion, motivo_permiso, observaciones, creado_en, colaboradores!solicitudes_colaborador_id_fkey(nombre, areas(nombre))"
+      "id, colaborador_id, tipo, estado, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, duracion, motivo_permiso, observaciones, creado_en, director_recibido, colaboradores!solicitudes_colaborador_id_fkey(nombre, areas(nombre))"
     )
     .in("estado", ["PENDIENTE", "APROBADA_AREA"])
     .order("creado_en", { ascending: true });
@@ -122,6 +123,7 @@ export async function obtenerSolicitudesParaRRHH(): Promise<SolicitudParaRRHH[]>
       motivoPermiso: s.motivo_permiso,
       observaciones: s.observaciones,
       creadoEn: s.creado_en,
+      directorRecibido: s.director_recibido,
     };
   });
 }
@@ -153,6 +155,15 @@ export async function revertirDecisionFinal(id: string, estadoAnterior: "PENDIEN
   if (error) throw error;
 }
 
+// Deriva la solicitud a Dirección: anula cualquier aprobación de área que ya
+// tuviera (queda en ESPECIAL, no en APROBADA_AREA) y la saca de Aprobación
+// final -- de ahí en adelante la decide Dirección, no RRHH. El "Deshacer"
+// la regresa a como estaba con `revertirDecisionFinal`.
+export async function marcarSolicitudEspecial(id: string) {
+  const { error } = await supabase.from("solicitudes").update({ estado: "ESPECIAL" }).eq("id", id);
+  if (error) throw error;
+}
+
 export async function registrarAjusteSaldo(colaboradorId: string, cantidad: number, motivo: string) {
   const { data, error } = await supabase
     .from("movimientos_vacaciones")
@@ -169,7 +180,7 @@ export async function registrarAjusteSaldo(colaboradorId: string, cantidad: numb
   return data.id as string;
 }
 
-/** Deshace uno o más movimientos de vacaciones por id (ajustes o el devengo de un cierre mensual). */
+/** Deshace uno o más movimientos de vacaciones por id (ajustes manuales u otros). */
 export async function eliminarMovimientosVacaciones(ids: string[]) {
   if (ids.length === 0) return;
   const { error } = await supabase.from("movimientos_vacaciones").delete().in("id", ids);
@@ -271,149 +282,6 @@ export function estaVigenteSubsidio(fechaFin: string | null): boolean {
   return fechaFin >= hoy;
 }
 
-// --- Cierre mensual de vacaciones (devengo) ---
-//
-// Cada colaborador devenga diasPorAnio/12 al mes. Si tuvo subsidio (reposo
-// médico INSS) dentro de ese mes, esos días no se trabajan ni se pagan como
-// vacaciones, así que el devengo se reduce proporcionalmente: el devengo
-// mensual entre 30 (días de un mes "estándar"), multiplicado por los días de
-// subsidio que caen dentro del mes que se está cerrando. P. ej., un
-// administrativo (2.5 días/mes) con 6 días de subsidio en el mes descuenta
-// (2.5/30)*6.
-function ultimoDiaDelMes(anio: number, mes: number): number {
-  return new Date(anio, mes, 0).getDate();
-}
-
-function fechaISO(anio: number, mes: number, dia: number): string {
-  return `${anio}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
-}
-
-/** Días del período de subsidio que caen dentro del mes dado (intersección de rangos). */
-export function diasSubsidioEnMes(fechaInicio: string, fechaFin: string, anio: number, mes: number): number {
-  const inicioMes = fechaISO(anio, mes, 1);
-  const finMes = fechaISO(anio, mes, ultimoDiaDelMes(anio, mes));
-
-  const desde = fechaInicio > inicioMes ? fechaInicio : inicioMes;
-  const hasta = fechaFin < finMes ? fechaFin : finMes;
-  if (hasta < desde) return 0;
-
-  const ms = new Date(hasta).getTime() - new Date(desde).getTime();
-  return Math.round(ms / (1000 * 60 * 60 * 24)) + 1;
-}
-
-export type FilaCierreMensual = {
-  colaboradorId: string;
-  codigo: string;
-  nombre: string;
-  diasPorAnio: number;
-  devengoBase: number;
-  diasSubsidio: number;
-  descuentoSubsidio: number;
-  devengoNeto: number;
-  yaCerrado: boolean;
-};
-
-/** Calcula, sin guardar nada, el devengo neto de cada colaborador activo para el mes dado. */
-export async function calcularCierreMensual(anio: number, mes: number): Promise<FilaCierreMensual[]> {
-  const inicioMes = fechaISO(anio, mes, 1);
-  const finMes = fechaISO(anio, mes, ultimoDiaDelMes(anio, mes));
-
-  const [colaboradoresRes, subsidiosRes, devengosRes] = await Promise.all([
-    supabase
-      .from("colaboradores")
-      .select("id, codigo, nombre, tipos_personal(dias_por_anio)")
-      .eq("activo", true)
-      .order("nombre"),
-    supabase
-      .from("solicitudes")
-      .select("colaborador_id, fecha_inicio, fecha_fin")
-      .eq("tipo", "SUBSIDIO")
-      .eq("estado", "APROBADA")
-      .lte("fecha_inicio", finMes)
-      .gte("fecha_fin", inicioMes),
-    supabase
-      .from("movimientos_vacaciones")
-      .select("colaborador_id")
-      .eq("tipo", "DEVENGO")
-      .gte("fecha", inicioMes)
-      .lte("fecha", finMes),
-  ]);
-
-  if (colaboradoresRes.error) throw colaboradoresRes.error;
-  if (subsidiosRes.error) throw subsidiosRes.error;
-  if (devengosRes.error) throw devengosRes.error;
-
-  const subsidiosPorColaborador = new Map<string, { fecha_inicio: string; fecha_fin: string }[]>();
-  for (const s of subsidiosRes.data ?? []) {
-    if (!s.fecha_inicio || !s.fecha_fin) continue;
-    const lista = subsidiosPorColaborador.get(s.colaborador_id) ?? [];
-    lista.push({ fecha_inicio: s.fecha_inicio, fecha_fin: s.fecha_fin });
-    subsidiosPorColaborador.set(s.colaborador_id, lista);
-  }
-
-  const yaCerrados = new Set((devengosRes.data ?? []).map((d) => d.colaborador_id));
-
-  return (colaboradoresRes.data ?? []).map((c) => {
-    const tipoPersonal = unoDeRelacion(
-      c.tipos_personal as { dias_por_anio: number } | { dias_por_anio: number }[] | null
-    );
-    const diasPorAnio = tipoPersonal?.dias_por_anio ?? 0;
-    const devengoBase = diasPorAnio / 12;
-
-    const diasSubsidio = (subsidiosPorColaborador.get(c.id) ?? []).reduce(
-      (acc, s) => acc + diasSubsidioEnMes(s.fecha_inicio, s.fecha_fin, anio, mes),
-      0
-    );
-
-    const descuentoSubsidio = (devengoBase / 30) * diasSubsidio;
-    const devengoNeto = Math.max(0, devengoBase - descuentoSubsidio);
-
-    return {
-      colaboradorId: c.id,
-      codigo: c.codigo,
-      nombre: c.nombre,
-      diasPorAnio,
-      devengoBase: Math.round(devengoBase * 100) / 100,
-      diasSubsidio,
-      descuentoSubsidio: Math.round(descuentoSubsidio * 100) / 100,
-      devengoNeto: Math.round(devengoNeto * 100) / 100,
-      yaCerrado: yaCerrados.has(c.id),
-    };
-  });
-}
-
-/** Inserta el movimiento DEVENGO del mes para los colaboradores que aún no tengan uno. Devuelve cuántos se registraron. */
-/** Ejecuta el cierre y devuelve los ids insertados (para poder deshacerlo) y cuántos colaboradores se cerraron. */
-export async function ejecutarCierreMensual(
-  anio: number,
-  mes: number,
-  filas: FilaCierreMensual[]
-): Promise<{ cantidad: number; ids: string[] }> {
-  const pendientes = filas.filter((f) => !f.yaCerrado);
-  if (pendientes.length === 0) return { cantidad: 0, ids: [] };
-
-  const fecha = fechaISO(anio, mes, ultimoDiaDelMes(anio, mes));
-
-  const { data, error } = await supabase
-    .from("movimientos_vacaciones")
-    .insert(
-      pendientes.map((f) => ({
-        colaborador_id: f.colaboradorId,
-        tipo: "DEVENGO",
-        cantidad: f.devengoNeto,
-        fecha,
-        descripcion:
-          f.diasSubsidio > 0
-            ? `Devengo del mes (${f.diasSubsidio} día(s) de subsidio descontado(s), -${formatDias(f.descuentoSubsidio)})`
-            : "Devengo del mes",
-      }))
-    )
-    .select("id");
-
-  if (error) throw error;
-  return { cantidad: pendientes.length, ids: (data ?? []).map((d) => d.id as string) };
-}
-
 export type AusenciaColegio = {
   colaboradorNombre: string;
   areaNombre: string;
@@ -472,6 +340,8 @@ export type DetalleColaborador = {
   tipoPersonalNombre: string;
   areaNombre: string;
   jefeNombre: string | null;
+  fechaIngreso: string | null;
+  fechaCese: string | null;
   saldo: number;
 };
 
@@ -479,7 +349,7 @@ export async function obtenerDetalleColaborador(id: string): Promise<DetalleCola
   const { data, error } = await supabase
     .from("colaboradores")
     .select(
-      "id, codigo, nombre, cargo, correo, rol, activo, tipos_personal(nombre), areas(nombre), jefe:jefe_inmediato_id(nombre)"
+      "id, codigo, nombre, cargo, correo, rol, activo, fecha_ingreso, fecha_cese, tipos_personal(nombre), areas(nombre), jefe:jefe_inmediato_id(nombre)"
     )
     .eq("id", id)
     .single();
@@ -504,8 +374,55 @@ export async function obtenerDetalleColaborador(id: string): Promise<DetalleCola
       unoDeRelacion(data.tipos_personal as { nombre: string } | { nombre: string }[] | null)?.nombre ?? "—",
     areaNombre: unoDeRelacion(data.areas as { nombre: string } | { nombre: string }[] | null)?.nombre ?? "—",
     jefeNombre: unoDeRelacion(data.jefe as { nombre: string } | { nombre: string }[] | null)?.nombre ?? null,
+    fechaIngreso: data.fecha_ingreso,
+    fechaCese: data.fecha_cese,
     saldo: saldoData?.saldo_actual ?? 0,
   };
+}
+
+export type LiquidacionSugerida = {
+  diasTrabajadosMesFinal: number;
+  diasEnMesFinal: number;
+  devengoProrrateado: number;
+  saldoActual: number;
+  saldoFinalSugerido: number;
+};
+
+/** Calcula (sin guardar nada) cuánto le correspondería a un colaborador si cesa en
+ * fecha_cese: el devengo prorrateado del mes incompleto más su saldo actual. */
+export async function calcularLiquidacionSugerida(
+  colaboradorId: string,
+  fechaCese: string
+): Promise<LiquidacionSugerida> {
+  const { data, error } = await supabase
+    .rpc("calcular_liquidacion_sugerida", { p_colaborador_id: colaboradorId, p_fecha_cese: fechaCese })
+    .single();
+  if (error) throw error;
+  const fila = data as {
+    dias_trabajados_mes_final: number;
+    dias_en_mes_final: number;
+    devengo_prorrateado: number;
+    saldo_actual: number;
+    saldo_final_sugerido: number;
+  };
+  return {
+    diasTrabajadosMesFinal: fila.dias_trabajados_mes_final,
+    diasEnMesFinal: fila.dias_en_mes_final,
+    devengoProrrateado: fila.devengo_prorrateado,
+    saldoActual: fila.saldo_actual,
+    saldoFinalSugerido: fila.saldo_final_sugerido,
+  };
+}
+
+/** Aplica la liquidación: inserta el devengo prorrateado del mes final (si corresponde)
+ * y marca al colaborador inactivo con su fecha de cese. RRHH ya revisó el cálculo sugerido
+ * antes de llegar aquí -- esto no se dispara solo. */
+export async function aplicarLiquidacion(colaboradorId: string, fechaCese: string) {
+  const { error } = await supabase.rpc("aplicar_liquidacion", {
+    p_colaborador_id: colaboradorId,
+    p_fecha_cese: fechaCese,
+  });
+  if (error) throw error;
 }
 
 export type MovimientoHistorial = {
@@ -617,17 +534,25 @@ export type SolicitudCompleta = Solicitud & {
   areaNombre: string;
   cargo: string | null;
   jefeNombre: string | null;
+  permisoDeducido: boolean;
 };
 
 export async function obtenerTodasLasSolicitudes(): Promise<SolicitudCompleta[]> {
-  const { data, error } = await supabase
-    .from("solicitudes")
-    .select(
-      "id, colaborador_id, tipo, estado, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, hora_inicio, hora_fin, duracion, fecha_regreso, motivo_permiso, motivo_otro, observaciones, constancia_recibida, creado_en, colaboradores!solicitudes_colaborador_id_fkey(nombre, cargo, areas(nombre), jefe:jefe_inmediato_id(nombre))"
-    )
-    .order("creado_en", { ascending: false });
+  const [solicitudesRes, deduccionesRes] = await Promise.all([
+    supabase
+      .from("solicitudes")
+      .select(
+        "id, colaborador_id, tipo, estado, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, hora_inicio, hora_fin, duracion, fecha_regreso, motivo_permiso, motivo_otro, observaciones, constancia_recibida, creado_en, director_recibido, director_recibido_en, colaboradores!solicitudes_colaborador_id_fkey(nombre, cargo, areas(nombre), jefe:jefe_inmediato_id(nombre))"
+      )
+      .order("creado_en", { ascending: false }),
+    supabase.from("movimientos_vacaciones").select("solicitud_id").not("solicitud_id", "is", null),
+  ]);
 
+  const { data, error } = solicitudesRes;
   if (error) throw error;
+  if (deduccionesRes.error) throw deduccionesRes.error;
+
+  const permisosDeducidos = new Set((deduccionesRes.data ?? []).map((m) => m.solicitud_id as string));
 
   return (data ?? []).map((s) => {
     const colaborador = unoDeRelacion(
@@ -667,12 +592,24 @@ export async function obtenerTodasLasSolicitudes(): Promise<SolicitudCompleta[]>
       observaciones: s.observaciones,
       constancia_recibida: s.constancia_recibida,
       creado_en: s.creado_en,
+      director_recibido: s.director_recibido,
+      director_recibido_en: s.director_recibido_en,
       colaboradorNombre: colaborador?.nombre ?? "—",
       areaNombre: area?.nombre ?? "—",
       cargo: colaborador?.cargo ?? null,
       jefeNombre: jefe?.nombre ?? null,
+      permisoDeducido: permisosDeducidos.has(s.id),
     };
   });
+}
+
+/** Deduce del saldo de vacaciones un permiso ya aprobado, con la misma fórmula
+ * proporcional que usa el devengo mensual para subsidios. Devuelve el id del
+ * movimiento insertado, para poder deshacerlo con eliminarMovimientosVacaciones. */
+export async function deducirPermiso(solicitudId: string): Promise<string> {
+  const { data, error } = await supabase.rpc("deducir_permiso", { p_solicitud_id: solicitudId });
+  if (error) throw error;
+  return data as string;
 }
 
 // ---------------------------------------------------------------------------

@@ -10,7 +10,8 @@ export type EstadoSolicitud =
   | "APROBADA"
   | "RECHAZADA"
   | "CANCELADA"
-  | "DISFRUTADA";
+  | "DISFRUTADA"
+  | "ESPECIAL";
 
 export type DuracionPermiso = "HORAS" | "MEDIO_DIA" | "DIA_COMPLETO" | "VARIOS_DIAS";
 
@@ -41,6 +42,8 @@ export type Solicitud = {
   constancia_recibida: boolean;
   estado: EstadoSolicitud;
   creado_en: string;
+  director_recibido: boolean;
+  director_recibido_en: string | null;
 };
 
 export type PerfilSolicitud = {
@@ -82,7 +85,7 @@ export async function obtenerMisSolicitudes(colaboradorId: string) {
   const { data, error } = await supabase
     .from("solicitudes")
     .select(
-      "id, tipo, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, hora_inicio, hora_fin, duracion, fecha_regreso, motivo_permiso, motivo_otro, observaciones, constancia_recibida, estado, creado_en"
+      "id, tipo, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, hora_inicio, hora_fin, duracion, fecha_regreso, motivo_permiso, motivo_otro, observaciones, constancia_recibida, estado, creado_en, director_recibido, director_recibido_en"
     )
     .eq("colaborador_id", colaboradorId)
     .order("creado_en", { ascending: false });
@@ -93,6 +96,23 @@ export async function obtenerMisSolicitudes(colaboradorId: string) {
 
 function esFechaValida(fecha: string) {
   return !Number.isNaN(new Date(fecha).getTime());
+}
+
+/** Días hábiles (excluye domingos, sábados si el área del colaborador no los trabaja, y
+ * feriados) entre dos fechas, iguales a los que calculará el trigger de la base al guardar.
+ * Para vista previa en el formulario, antes de enviar. */
+export async function calcularDiasHabiles(
+  colaboradorId: string,
+  fechaInicio: string,
+  fechaFin: string
+): Promise<number> {
+  const { data, error } = await supabase.rpc("dias_habiles_colaborador", {
+    p_colaborador_id: colaboradorId,
+    p_inicio: fechaInicio,
+    p_fin: fechaFin,
+  });
+  if (error) throw error;
+  return data as number;
 }
 
 export async function crearSolicitudVacaciones(input: {

@@ -10,6 +10,7 @@ type Colaborador = {
   rol: Rol;
   activo: boolean;
   fotoUrl: string | null;
+  esDirector: boolean;
 };
 
 type AuthState = {
@@ -42,7 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const { data, error } = await supabase
         .from("colaboradores")
-        .select("nombre, rol, activo, foto_url")
+        .select("nombre, rol, activo, foto_url, es_director")
         .eq("id", userId)
         .single();
 
@@ -50,7 +51,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setColaborador(null);
         setError("No se encontró tu perfil de colaborador.");
       } else {
-        setColaborador({ nombre: data.nombre, rol: data.rol, activo: data.activo, fotoUrl: data.foto_url });
+        setColaborador({
+          nombre: data.nombre,
+          rol: data.rol,
+          activo: data.activo,
+          fotoUrl: data.foto_url,
+          esDirector: data.es_director,
+        });
         setError(null);
       }
     } catch {

@@ -162,6 +162,54 @@
   font-weight: 700;
 }
 
+.equipo__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.28rem 0.75rem;
+  border-radius: var(--e-radius-pill);
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.equipo__badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.equipo__badge--pendiente { background: var(--e-amber-soft); color: var(--e-amber-ink); }
+.equipo__badge--aprobada_area { background: var(--indigo-soft); color: var(--indigo-ink); }
+.equipo__badge--aprobada,
+.equipo__badge--completa { background: color-mix(in srgb, var(--e-green) 16%, white); color: color-mix(in srgb, var(--e-green) 70%, black); }
+.equipo__badge--rechazada { background: var(--e-rose-soft); color: var(--e-rose-ink); }
+.equipo__badge--cancelada { background: var(--grey-soft); color: var(--grey-ink); }
+.equipo__badge--disfrutada { background: var(--cyan-soft); color: var(--cyan-ink); }
+.equipo__badge--especial { background: color-mix(in srgb, var(--e-navy) 14%, white); color: var(--e-navy); }
+
+.equipo__boton-enlace {
+  border: none;
+  background: transparent;
+  color: var(--e-navy);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  padding: 0;
+}
+
+.equipo__boton-enlace:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.equipo__boton-enlace:disabled {
+  color: var(--e-muted);
+  cursor: default;
+}
+
 /* ==========================================================================
    Lista de solicitudes
    ========================================================================== */
@@ -191,6 +239,17 @@
   margin: 0;
   font-weight: 700;
   font-size: 0.92rem;
+}
+
+.equipo__area-pill {
+  font-weight: 600;
+  font-size: 0.72rem;
+  color: var(--e-muted);
+  background: var(--e-bg);
+  padding: 0.15rem 0.55rem;
+  border-radius: var(--e-radius-pill);
+  margin-left: 0.3rem;
+  vertical-align: middle;
 }
 
 .equipo__solicitud-detalle {

@@ -649,6 +649,25 @@
   background: color-mix(in srgb, var(--r-rose-soft) 70%, white);
 }
 
+/* Deriva la solicitud a Dirección -- un tercer camino, no un reemplazo de
+   Aprobar/Rechazar, así que se separa con un borde en vez de un relleno. */
+.rrhh__boton-especial {
+  border: 1px solid color-mix(in srgb, var(--r-navy) 35%, transparent);
+  background: transparent;
+  color: var(--r-navy);
+  padding: 0.55rem 1.1rem;
+  border-radius: var(--r-radius-pill);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.12s ease;
+}
+
+.rrhh__boton-especial:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--r-navy) 8%, transparent);
+}
+
 .rrhh__rechazo {
   display: flex;
   flex-direction: column;
@@ -756,6 +775,11 @@ button:disabled {
 .rrhh__badge--rechazada { background: var(--r-rose-soft); color: var(--r-rose-ink); }
 .rrhh__badge--cancelada { background: var(--r-grey-soft); color: var(--r-grey-ink); }
 .rrhh__badge--disfrutada { background: var(--r-cyan-soft); color: var(--r-cyan-ink); }
+.rrhh__badge--especial { background: color-mix(in srgb, var(--r-navy) 14%, white); color: var(--r-navy); }
+
+.rrhh__badge--secundario {
+  margin-left: 0.4rem;
+}
 
 /* Botón de la columna "Constancia" en Subsidios: pendiente se puede marcar
    como entregada, y recibida se puede revertir por si fue un clic de más. */
@@ -921,7 +945,8 @@ button:disabled {
   }
 
   .rrhh__boton-aprobar,
-  .rrhh__boton-rechazar {
+  .rrhh__boton-rechazar,
+  .rrhh__boton-especial {
     flex: 1;
     text-align: center;
   }

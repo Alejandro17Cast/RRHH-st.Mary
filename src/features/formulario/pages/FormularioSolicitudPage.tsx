@@ -6,6 +6,7 @@ import {
   crearSolicitudVacaciones,
   crearSolicitudPermiso,
   cancelarSolicitud,
+  calcularDiasHabiles,
   type PerfilSolicitud,
   type Solicitud,
   type DuracionPermiso,
@@ -40,6 +41,7 @@ const ESTADO_LABEL: Record<Solicitud["estado"], string> = {
   RECHAZADA: "Rechazada",
   CANCELADA: "Cancelada",
   DISFRUTADA: "Disfrutada",
+  ESPECIAL: "En revisión por Dirección",
 };
 
 const ESTADOS_CANCELABLES: Solicitud["estado"][] = ["PENDIENTE", "APROBADA_AREA", "APROBADA"];
@@ -71,6 +73,8 @@ export function FormularioSolicitudPage() {
   const [fechaInicio, setFechaInicio] = useState("");
   const [fechaFin, setFechaFin] = useState("");
   const [fechaRegresoVacaciones, setFechaRegresoVacaciones] = useState("");
+  const [diasVacacionesPreview, setDiasVacacionesPreview] = useState<number | null>(null);
+  const [calculandoDiasVacaciones, setCalculandoDiasVacaciones] = useState(false);
 
   const [fechaPermiso, setFechaPermiso] = useState("");
   const [horaInicio, setHoraInicio] = useState("");
@@ -117,6 +121,49 @@ export function FormularioSolicitudPage() {
       cancelled = true;
     };
   }, [session?.user.id]);
+
+  useEffect(() => {
+    const colaboradorId = session?.user.id;
+    if (tipo !== "VACACIONES" || !colaboradorId || !fechaInicio || !fechaFin || fechaFin < fechaInicio) {
+      setDiasVacacionesPreview(null);
+      return;
+    }
+
+    let cancelled = false;
+    setCalculandoDiasVacaciones(true);
+    calcularDiasHabiles(colaboradorId, fechaInicio, fechaFin)
+      .then((dias) => {
+        if (!cancelled) setDiasVacacionesPreview(dias);
+      })
+      .catch(() => {
+        if (!cancelled) setDiasVacacionesPreview(null);
+      })
+      .finally(() => {
+        if (!cancelled) setCalculandoDiasVacaciones(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [tipo, fechaInicio, fechaFin, session?.user.id]);
+
+  const diasPermisoPreview = (() => {
+    if (duracion === "DIA_COMPLETO") return 1;
+    if (duracion === "MEDIO_DIA") return 0.5;
+    if (duracion === "VARIOS_DIAS") {
+      if (!fechaPermiso || !fechaRegresoPermiso || fechaRegresoPermiso < fechaPermiso) return null;
+      const ms = new Date(fechaRegresoPermiso).getTime() - new Date(fechaPermiso).getTime();
+      return Math.round(ms / (1000 * 60 * 60 * 24));
+    }
+    return null;
+  })();
+
+  const horasPermisoPreview = (() => {
+    if (duracion !== "HORAS" || !horaInicio || !horaFin || horaFin <= horaInicio) return null;
+    const [hIni, mIni] = horaInicio.split(":").map(Number);
+    const [hFin, mFin] = horaFin.split(":").map(Number);
+    return (hFin * 60 + mFin - (hIni * 60 + mIni)) / 60;
+  })();
 
   function limpiarFormulario() {
     setFechaInicio("");
@@ -330,7 +377,11 @@ export function FormularioSolicitudPage() {
               </label>
             </div>
             <p className="formulario__nota">
-              El total de días se calcula automáticamente (excluyendo fines de semana y feriados).
+              {calculandoDiasVacaciones
+                ? "Calculando días hábiles…"
+                : diasVacacionesPreview !== null
+                  ? `Serían ${formatDias(diasVacacionesPreview)} días hábiles (excluyendo fines de semana y feriados).`
+                  : "El total de días se calcula automáticamente (excluyendo fines de semana y feriados)."}
             </p>
           </section>
         ) : (
@@ -366,6 +417,17 @@ export function FormularioSolicitudPage() {
                   </label>
                 ))}
               </div>
+              {diasPermisoPreview !== null && (
+                <p className="formulario__nota">
+                  Equivale a {formatDias(diasPermisoPreview)} día(s).
+                </p>
+              )}
+              {horasPermisoPreview !== null && (
+                <p className="formulario__nota">
+                  Duración: {formatDias(horasPermisoPreview)} hora(s). Un permiso por horas no descuenta días de
+                  vacaciones.
+                </p>
+              )}
             </div>
 
             <label className="formulario__campo">
@@ -459,6 +521,11 @@ export function FormularioSolicitudPage() {
                       <span className={`formulario__badge formulario__badge--${s.estado.toLowerCase()}`}>
                         {ESTADO_LABEL[s.estado]}
                       </span>
+                      {s.director_recibido && (
+                        <span className="formulario__badge formulario__badge--especial formulario__badge--secundario">
+                          Visto por Dirección
+                        </span>
+                      )}
                     </td>
                     <td data-label="Acciones" className="formulario__acciones">
                       {/* Un subsidio lo corrige o cancela RRHH, no el propio colaborador. */}

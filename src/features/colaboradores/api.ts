@@ -18,6 +18,9 @@ export type ColaboradorConSaldo = {
   encargadoNombre: string | null;
   categoriaEvaluacionId: string | null;
   categoriaEvaluacionNombre: string | null;
+  esDirector: boolean;
+  fechaIngreso: string | null;
+  fechaCese: string | null;
   saldo: number;
 };
 
@@ -25,19 +28,17 @@ export async function obtenerTodosLosColaboradores(): Promise<ColaboradorConSald
   const { data, error } = await supabase
     .from("colaboradores")
     .select(
-      "id, codigo, nombre, cargo, rol, activo, tipo_personal_id, area_id, jefe_inmediato_id, categoria_evaluacion_id, tipos_personal(nombre), areas(nombre), jefe:jefe_inmediato_id(nombre), categorias_evaluacion(nombre)"
+      "id, codigo, nombre, cargo, rol, activo, tipo_personal_id, area_id, jefe_inmediato_id, categoria_evaluacion_id, es_director, fecha_ingreso, fecha_cese, tipos_personal(nombre), areas(nombre), jefe:jefe_inmediato_id(nombre), categorias_evaluacion(nombre)"
     )
     .order("nombre");
 
   if (error) throw error;
+  if ((data ?? []).length === 0) return [];
 
-  const ids = (data ?? []).map((c) => c.id);
-  if (ids.length === 0) return [];
-
-  const { data: saldos, error: errorSaldos } = await supabase
-    .from("saldo_vacaciones")
-    .select("colaborador_id, saldo_actual")
-    .in("colaborador_id", ids);
+  // Sin filtro .in(ids): con ~150+ colaboradores esa lista de uuids en la URL
+  // crece sin límite. saldo_vacaciones ya es una vista liviana (un número por
+  // colaborador), así que traerla completa es más barato que armar esa URL.
+  const { data: saldos, error: errorSaldos } = await supabase.from("saldo_vacaciones").select("colaborador_id, saldo_actual");
 
   if (errorSaldos) throw errorSaldos;
 
@@ -60,6 +61,9 @@ export async function obtenerTodosLosColaboradores(): Promise<ColaboradorConSald
     categoriaEvaluacionId: c.categoria_evaluacion_id,
     categoriaEvaluacionNombre:
       unoDeRelacion(c.categorias_evaluacion as { nombre: string } | { nombre: string }[] | null)?.nombre ?? null,
+    esDirector: c.es_director,
+    fechaIngreso: c.fecha_ingreso,
+    fechaCese: c.fecha_cese,
     saldo: saldoPorId.get(c.id) ?? 0,
   }));
 }
@@ -127,6 +131,8 @@ export async function actualizarColaborador(
     jefeInmediatoId: string;
     activo: boolean;
     categoriaEvaluacionId: string;
+    esDirector: boolean;
+    fechaIngreso: string;
   }
 ) {
   const { error } = await supabase
@@ -141,6 +147,8 @@ export async function actualizarColaborador(
       jefe_inmediato_id: cambios.jefeInmediatoId || null,
       activo: cambios.activo,
       categoria_evaluacion_id: cambios.categoriaEvaluacionId || null,
+      es_director: cambios.esDirector,
+      fecha_ingreso: cambios.fechaIngreso || null,
     })
     .eq("id", id);
   if (error) throw error;

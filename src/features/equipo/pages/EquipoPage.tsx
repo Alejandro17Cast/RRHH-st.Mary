@@ -12,11 +12,17 @@ import {
   crearDelegacion,
   eliminarDelegacion,
   buscarChoques,
+  obtenerSolicitudesEspeciales,
+  decidirSolicitudEspecial,
+  obtenerTodasLasSolicitudesParaDirector,
+  marcarRecibidoDirector,
   type MiembroEquipo,
   type SolicitudPendienteEquipo,
   type AusenciaEquipo,
   type InfoArea,
   type Delegacion,
+  type SolicitudEspecial,
+  type SolicitudParaDirector,
 } from "../api";
 import { aFechaISO, formatDias, formatFecha } from "../../../utils/format";
 import "./EquipoPage.css";
@@ -28,7 +34,17 @@ const DURACION_LABEL: Record<string, string> = {
   VARIOS_DIAS: "Varios días",
 };
 
-type Tab = "equipo" | "calendario" | "solicitudes" | "delegaciones";
+type Tab = "equipo" | "calendario" | "solicitudes" | "delegaciones" | "especiales" | "todas";
+
+const ESTADO_LABEL: Record<string, string> = {
+  PENDIENTE: "Pendiente",
+  APROBADA_AREA: "Aprobada por área",
+  APROBADA: "Aprobada",
+  RECHAZADA: "Rechazada",
+  CANCELADA: "Cancelada",
+  DISFRUTADA: "Disfrutada",
+  ESPECIAL: "En espera de Dirección",
+};
 
 function seSolapan(aInicio: string, aFin: string, bInicio: string, bFin: string) {
   return !(aFin < bInicio || aInicio > bFin);
@@ -64,6 +80,7 @@ function extraerMensaje(err: unknown, fallback: string): string {
 export function EquipoPage() {
   const { session, colaborador } = useSession();
   const esRRHH = colaborador?.rol === "RRHH";
+  const esDirector = colaborador?.esDirector ?? false;
 
   const [tab, setTab] = useState<Tab>("equipo");
 
@@ -72,6 +89,8 @@ export function EquipoPage() {
   const [ausencias, setAusencias] = useState<AusenciaEquipo[]>([]);
   const [infoArea, setInfoArea] = useState<InfoArea | null>(null);
   const [delegaciones, setDelegaciones] = useState<Delegacion[]>([]);
+  const [solicitudesEspeciales, setSolicitudesEspeciales] = useState<SolicitudEspecial[]>([]);
+  const [todasLasSolicitudes, setTodasLasSolicitudes] = useState<SolicitudParaDirector[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [procesando, setProcesando] = useState<string | null>(null);
@@ -85,18 +104,23 @@ export function EquipoPage() {
 
   async function cargarTodo() {
     try {
-      const [miEquipo, misPendientes, misAusencias, miArea, misDelegaciones] = await Promise.all([
-        obtenerMiEquipo(session!.user.id),
-        obtenerSolicitudesPendientesEquipo(),
-        obtenerAusenciasAprobadasEquipo(),
-        obtenerMiArea(session!.user.id),
-        obtenerMisDelegaciones(session!.user.id),
-      ]);
+      const [miEquipo, misPendientes, misAusencias, miArea, misDelegaciones, misEspeciales, misTodas] =
+        await Promise.all([
+          obtenerMiEquipo(session!.user.id),
+          obtenerSolicitudesPendientesEquipo(),
+          obtenerAusenciasAprobadasEquipo(),
+          obtenerMiArea(session!.user.id),
+          obtenerMisDelegaciones(session!.user.id),
+          esDirector ? obtenerSolicitudesEspeciales() : Promise.resolve([]),
+          esDirector ? obtenerTodasLasSolicitudesParaDirector() : Promise.resolve([]),
+        ]);
       setEquipo(miEquipo);
       setPendientes(misPendientes);
       setAusencias(misAusencias);
       setInfoArea(miArea);
       setDelegaciones(misDelegaciones);
+      setSolicitudesEspeciales(misEspeciales);
+      setTodasLasSolicitudes(misTodas);
     } catch (err) {
       console.error("Error real en cargarTodo:", err);
       setError(extraerMensaje(err, "No se pudo cargar la información de tu equipo."));
@@ -114,7 +138,10 @@ export function EquipoPage() {
     if (esRRHH && tab === "solicitudes") {
       setTab("equipo");
     }
-  }, [esRRHH, tab]);
+    if (!esDirector && (tab === "especiales" || tab === "todas")) {
+      setTab("equipo");
+    }
+  }, [esRRHH, esDirector, tab]);
 
   async function handleAprobar(id: string) {
     setProcesando(id);
@@ -142,6 +169,49 @@ export function EquipoPage() {
       await cargarTodo();
     } catch (err) {
       setError(extraerMensaje(err, "No se pudo rechazar la solicitud."));
+    } finally {
+      setProcesando(null);
+    }
+  }
+
+  async function handleAprobarEspecial(id: string) {
+    setProcesando(id);
+    try {
+      await decidirSolicitudEspecial(id, true);
+      await cargarTodo();
+    } catch (err) {
+      setError(extraerMensaje(err, "No se pudo aprobar la solicitud."));
+    } finally {
+      setProcesando(null);
+    }
+  }
+
+  async function handleRechazarEspecial(id: string) {
+    if (!motivoRechazo.trim()) {
+      setError("Escribe el motivo del rechazo.");
+      return;
+    }
+
+    setProcesando(id);
+    try {
+      await decidirSolicitudEspecial(id, false, motivoRechazo);
+      setRechazoAbiertoId(null);
+      setMotivoRechazo("");
+      await cargarTodo();
+    } catch (err) {
+      setError(extraerMensaje(err, "No se pudo rechazar la solicitud."));
+    } finally {
+      setProcesando(null);
+    }
+  }
+
+  async function handleRecibido(id: string) {
+    setProcesando(id);
+    try {
+      await marcarRecibidoDirector(id);
+      await cargarTodo();
+    } catch (err) {
+      setError(extraerMensaje(err, "No se pudo marcar como recibido."));
     } finally {
       setProcesando(null);
     }
@@ -261,6 +331,31 @@ export function EquipoPage() {
           >
             Delegar aprobación
           </button>
+          {esDirector && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "especiales"}
+              className={`equipo__tab ${tab === "especiales" ? "equipo__tab--activa" : ""}`}
+              onClick={() => setTab("especiales")}
+            >
+              Solicitudes especiales
+              {solicitudesEspeciales.length > 0 && (
+                <span className="equipo__tab-contador">{solicitudesEspeciales.length}</span>
+              )}
+            </button>
+          )}
+          {esDirector && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "todas"}
+              className={`equipo__tab ${tab === "todas" ? "equipo__tab--activa" : ""}`}
+              onClick={() => setTab("todas")}
+            >
+              Todas las solicitudes
+            </button>
+          )}
         </nav>
       </div>
 
@@ -398,6 +493,9 @@ export function EquipoPage() {
                             }`}
                       </p>
                       {s.observaciones && <p className="equipo__solicitud-obs">{s.observaciones}</p>}
+                      {s.directorRecibido && (
+                        <span className="equipo__badge equipo__badge--especial">Visto por Dirección</span>
+                      )}
 
                       {choques.length > 0 && (
                         <p className="equipo__choque">
@@ -509,6 +607,141 @@ export function EquipoPage() {
                 </li>
               ))}
             </ul>
+          )}
+        </section>
+      )}
+
+      {esDirector && tab === "especiales" && (
+        <section className="equipo__seccion">
+          <h2 className="equipo__subtitulo">Solicitudes especiales</h2>
+          <p className="equipo__subtexto">
+            RRHH te derivó estas solicitudes de cualquier área del colegio. Tu decisión es definitiva.
+          </p>
+
+          {solicitudesEspeciales.length === 0 ? (
+            <p className="equipo__vacio">No hay solicitudes especiales pendientes.</p>
+          ) : (
+            <div className="equipo__lista">
+              {solicitudesEspeciales.map((s) => (
+                <div key={s.id} className="equipo__solicitud">
+                  <div className="equipo__solicitud-info">
+                    <p className="equipo__solicitud-nombre">
+                      {s.colaboradorNombre} <span className="equipo__area-pill">{s.areaNombre}</span>
+                    </p>
+                    <p className="equipo__solicitud-detalle">
+                      {s.tipo === "VACACIONES"
+                        ? `Vacaciones: ${formatFecha(s.fechaInicio!)} al ${formatFecha(s.fechaFin!)} (${formatDias(s.diasSolicitados ?? 0)} días)`
+                        : `Permiso: ${formatFecha(s.fechaPermiso!)} · ${
+                            DURACION_LABEL[s.duracion ?? ""] ?? s.duracion
+                          }`}
+                    </p>
+                    {s.observaciones && <p className="equipo__solicitud-obs">{s.observaciones}</p>}
+                  </div>
+
+                  <div className="equipo__solicitud-acciones">
+                    <button
+                      type="button"
+                      className="equipo__boton-aprobar"
+                      disabled={procesando === s.id}
+                      onClick={() => handleAprobarEspecial(s.id)}
+                    >
+                      Aprobar
+                    </button>
+                    <button
+                      type="button"
+                      className="equipo__boton-rechazar"
+                      disabled={procesando === s.id}
+                      onClick={() => setRechazoAbiertoId(rechazoAbiertoId === s.id ? null : s.id)}
+                    >
+                      Rechazar
+                    </button>
+                  </div>
+
+                  {rechazoAbiertoId === s.id && (
+                    <div className="equipo__rechazo">
+                      <textarea
+                        placeholder="Motivo del rechazo (obligatorio)"
+                        value={motivoRechazo}
+                        onChange={(e) => setMotivoRechazo(e.target.value)}
+                        rows={2}
+                      />
+                      <button
+                        type="button"
+                        className="equipo__boton-confirmar-rechazo"
+                        disabled={procesando === s.id}
+                        onClick={() => handleRechazarEspecial(s.id)}
+                      >
+                        Confirmar rechazo
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {esDirector && tab === "todas" && (
+        <section className="equipo__seccion">
+          <h2 className="equipo__subtitulo">Todas las solicitudes</h2>
+          <p className="equipo__subtexto">
+            Vacaciones y permisos de todo el colegio, para que tengas una vista general. Aquí no decides nada —
+            solo puedes marcar que ya te enteraste. Lo que sí decides está en "Solicitudes especiales".
+          </p>
+
+          {todasLasSolicitudes.length === 0 ? (
+            <p className="equipo__vacio">No hay solicitudes registradas todavía.</p>
+          ) : (
+            <div className="equipo__tabla-wrap">
+              <table className="equipo__tabla">
+                <thead>
+                  <tr>
+                    <th>Colaborador</th>
+                    <th>Detalle</th>
+                    <th>Estado</th>
+                    <th>Dirección</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {todasLasSolicitudes.map((s) => (
+                    <tr key={s.id}>
+                      <td data-label="Colaborador">
+                        {s.colaboradorNombre} <span className="equipo__area-pill">{s.areaNombre}</span>
+                      </td>
+                      <td data-label="Detalle">
+                        {s.tipo === "VACACIONES"
+                          ? `Vacaciones: ${formatFecha(s.fechaInicio!)} al ${formatFecha(s.fechaFin!)} (${formatDias(s.diasSolicitados ?? 0)} días)`
+                          : `Permiso: ${formatFecha(s.fechaPermiso!)} · ${
+                              DURACION_LABEL[s.duracion ?? ""] ?? s.duracion
+                            }`}
+                      </td>
+                      <td data-label="Estado">
+                        <span className={`equipo__badge equipo__badge--${s.estado.toLowerCase()}`}>
+                          {ESTADO_LABEL[s.estado] ?? s.estado}
+                        </span>
+                      </td>
+                      <td data-label="Dirección">
+                        {s.directorRecibido ? (
+                          <span className="equipo__badge equipo__badge--completa" title={s.directorRecibidoEn ?? undefined}>
+                            Recibido
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="equipo__boton-enlace"
+                            disabled={procesando === s.id}
+                            onClick={() => handleRecibido(s.id)}
+                          >
+                            Marcar recibido
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       )}

@@ -20,6 +20,7 @@ import "./VacacionesPage.css";
 const TIPO_LABEL: Record<Movimiento["tipo"], string> = {
   DEVENGO: "Devengo",
   DESCANSO: "Descanso",
+  PERMISO: "Permiso",
   AJUSTE: "Ajuste",
   ANULACION: "Anulación",
   CAMBIO_TIPO: "Cambio de tipo de personal",

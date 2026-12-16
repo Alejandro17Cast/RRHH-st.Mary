@@ -15,7 +15,7 @@ export async function notificarNuevaSolicitud(solicitudId: string): Promise<void
   }
 }
 
-export type QuienDecide = "AREA" | "RRHH";
+export type QuienDecide = "AREA" | "RRHH" | "DIRECTOR";
 
 export async function notificarDecisionSolicitud(
   solicitudId: string,

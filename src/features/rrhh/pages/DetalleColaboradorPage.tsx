@@ -9,11 +9,14 @@ import {
   crearNotaInterna,
   eliminarNotaInterna,
   diasSubsidio,
+  calcularLiquidacionSugerida,
+  aplicarLiquidacion,
   type DetalleColaborador,
   type MovimientoHistorial,
   type SolicitudHistorial,
   type CambioHistorial,
   type NotaInterna,
+  type LiquidacionSugerida,
 } from "../api";
 import { formatDias, formatFecha } from "../../../utils/format";
 import {
@@ -61,6 +64,13 @@ export function DetalleColaboradorPage() {
   const [error, setError] = useState("");
   const [nuevaNota, setNuevaNota] = useState("");
   const [enviandoNota, setEnviandoNota] = useState(false);
+
+  const [fechaCese, setFechaCese] = useState("");
+  const [liquidacion, setLiquidacion] = useState<LiquidacionSugerida | null>(null);
+  const [calculandoLiquidacion, setCalculandoLiquidacion] = useState(false);
+  const [aplicandoLiquidacion, setAplicandoLiquidacion] = useState(false);
+  const [errorLiquidacion, setErrorLiquidacion] = useState("");
+  const [mensajeLiquidacion, setMensajeLiquidacion] = useState("");
 
   async function cargarTodo(colaboradorId: string) {
     try {
@@ -111,6 +121,39 @@ export function DetalleColaboradorPage() {
       await cargarTodo(id);
     } catch (err) {
       setError(extraerMensaje(err, "No se pudo eliminar la nota."));
+    }
+  }
+
+  async function handleCalcularLiquidacion() {
+    if (!id || !fechaCese) return;
+    setErrorLiquidacion("");
+    setMensajeLiquidacion("");
+    setLiquidacion(null);
+    setCalculandoLiquidacion(true);
+    try {
+      const resultado = await calcularLiquidacionSugerida(id, fechaCese);
+      setLiquidacion(resultado);
+    } catch (err) {
+      setErrorLiquidacion(extraerMensaje(err, "No se pudo calcular la liquidación."));
+    } finally {
+      setCalculandoLiquidacion(false);
+    }
+  }
+
+  async function handleAplicarLiquidacion() {
+    if (!id || !fechaCese) return;
+    setErrorLiquidacion("");
+    setAplicandoLiquidacion(true);
+    try {
+      await aplicarLiquidacion(id, fechaCese);
+      setMensajeLiquidacion("Liquidación aplicada. El colaborador quedó marcado como inactivo.");
+      setLiquidacion(null);
+      setFechaCese("");
+      await cargarTodo(id);
+    } catch (err) {
+      setErrorLiquidacion(extraerMensaje(err, "No se pudo aplicar la liquidación."));
+    } finally {
+      setAplicandoLiquidacion(false);
     }
   }
 
@@ -167,6 +210,16 @@ export function DetalleColaboradorPage() {
             <span className="detalle-colaborador__etiqueta">Responsable inmediato</span>
             <span>{detalle.jefeNombre ?? "—"}</span>
           </div>
+          <div>
+            <span className="detalle-colaborador__etiqueta">Fecha de ingreso</span>
+            <span>{detalle.fechaIngreso ? formatFecha(detalle.fechaIngreso) : "No registrada"}</span>
+          </div>
+          {detalle.fechaCese && (
+            <div>
+              <span className="detalle-colaborador__etiqueta">Fecha de cese</span>
+              <span>{formatFecha(detalle.fechaCese)}</span>
+            </div>
+          )}
           <div className="detalle-colaborador__saldo">
             <span className="detalle-colaborador__etiqueta">Saldo actual</span>
             <span className={detalle.saldo < 0 ? "detalle-colaborador__saldo--negativo" : ""}>
@@ -217,6 +270,82 @@ export function DetalleColaboradorPage() {
           </ul>
         )}
       </section>
+
+      {detalle.activo && (
+        <section className="detalle-colaborador__seccion">
+          <div className="detalle-colaborador__encabezado">
+            <span className="detalle-colaborador__icono"><IconoCalendario /></span>
+            <h2>Cese de contrato y liquidación</h2>
+          </div>
+          <p className="detalle-colaborador__nota-fecha">
+            Calcula cuánto le correspondería por el mes incompleto hasta la fecha de cese, prorrateado
+            según los días trabajados de ese mes, sumado a su saldo actual. No se aplica nada hasta que
+            confirmes.
+          </p>
+
+          <div className="detalle-colaborador__nota-form">
+            <input
+              type="date"
+              value={fechaCese}
+              onChange={(e) => {
+                setFechaCese(e.target.value);
+                setLiquidacion(null);
+                setMensajeLiquidacion("");
+              }}
+            />
+            <button
+              type="button"
+              className="detalle-colaborador__boton"
+              disabled={!fechaCese || calculandoLiquidacion}
+              onClick={handleCalcularLiquidacion}
+            >
+              {calculandoLiquidacion ? "Calculando…" : "Calcular"}
+            </button>
+          </div>
+
+          {errorLiquidacion && (
+            <p role="alert" className="detalle-colaborador__error">
+              {errorLiquidacion}
+            </p>
+          )}
+          {mensajeLiquidacion && <p role="status">{mensajeLiquidacion}</p>}
+
+          {liquidacion && (
+            <>
+              <div className="detalle-colaborador__ficha">
+                <div>
+                  <span className="detalle-colaborador__etiqueta">Días trabajados del mes final</span>
+                  <span>
+                    {liquidacion.diasTrabajadosMesFinal} de {liquidacion.diasEnMesFinal}
+                  </span>
+                </div>
+                <div>
+                  <span className="detalle-colaborador__etiqueta">Devengo prorrateado</span>
+                  <span>{formatDias(liquidacion.devengoProrrateado)} días</span>
+                </div>
+                <div>
+                  <span className="detalle-colaborador__etiqueta">Saldo actual</span>
+                  <span>{formatDias(liquidacion.saldoActual)} días</span>
+                </div>
+                <div className="detalle-colaborador__saldo">
+                  <span className="detalle-colaborador__etiqueta">Saldo final sugerido</span>
+                  <span className={liquidacion.saldoFinalSugerido < 0 ? "detalle-colaborador__saldo--negativo" : ""}>
+                    {formatDias(liquidacion.saldoFinalSugerido)} días
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="detalle-colaborador__boton"
+                disabled={aplicandoLiquidacion}
+                onClick={handleAplicarLiquidacion}
+              >
+                {aplicandoLiquidacion ? "Aplicando…" : "Confirmar liquidación y marcar inactivo"}
+              </button>
+            </>
+          )}
+        </section>
+      )}
 
       <section className="detalle-colaborador__seccion">
         <div className="detalle-colaborador__encabezado">

@@ -400,7 +400,8 @@ export function EvaluacionPage() {
                     <tr>
                       <th>Colaborador</th>
                       <th>Puesto de evaluación</th>
-                      <th>Estado</th>
+                      <th>Autoevaluación</th>
+                      <th>Mi evaluación</th>
                       <th></th>
                     </tr>
                   </thead>
@@ -411,7 +412,20 @@ export function EvaluacionPage() {
                           {persona.nombre} <span className="evaluacion__codigo-pill">{persona.codigo}</span>
                         </td>
                         <td data-label="Puesto de evaluación">{persona.categoriaEvaluacionNombre ?? "Sin asignar"}</td>
-                        <td data-label="Estado">
+                        <td data-label="Autoevaluación">
+                          {persona.autoevaluacionId ? (
+                            <button
+                              type="button"
+                              className="evaluacion__boton-enlace"
+                              onClick={() => abrirDetalle(MODO_LABEL.AUTOEVALUACION, persona.autoevaluacionId!)}
+                            >
+                              Ver
+                            </button>
+                          ) : (
+                            <span className="evaluacion__badge evaluacion__badge--pendiente">Pendiente</span>
+                          )}
+                        </td>
+                        <td data-label="Mi evaluación">
                           <span
                             className={`evaluacion__badge ${persona.respuestaId ? "evaluacion__badge--completa" : "evaluacion__badge--pendiente"}`}
                           >
