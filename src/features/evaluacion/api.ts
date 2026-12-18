@@ -181,29 +181,56 @@ export type PersonaParaEvaluar = {
   autoevaluacionId: string | null;
 };
 
-/** Colaboradores a mi cargo (jefe_inmediato_id = yo), o todos los activos si soy RRHH, con su estado en el periodo dado. */
+/** Colaboradores a mi cargo (el mismo "mi equipo" de vacaciones: mi área/delegada
+ * unida con quien me tenga de responsable inmediato), o todos los activos sin
+ * responsable asignado si soy RRHH, con su estado en el periodo dado. */
 export async function obtenerMiEquipoParaEvaluar(
   periodoId: string,
   miId: string,
   soyRRHH: boolean
 ): Promise<PersonaParaEvaluar[]> {
-  let consultaColaboradores = supabase
-    .from("colaboradores")
-    .select("id, nombre, codigo, categoria_evaluacion_id, categorias_evaluacion(nombre)")
-    .eq("activo", true)
-    .neq("id", miId)
-    .order("nombre");
+  let colaboradores: {
+    id: string;
+    nombre: string;
+    codigo: string;
+    categoria_evaluacion_id: string | null;
+    categorias_evaluacion: { nombre: string } | { nombre: string }[] | null;
+  }[];
 
-  // RRHH es respaldo solo de quien no tiene responsable inmediato asignado
-  // -- quien sí lo tiene ya le toca a ese responsable, y RRHH los revisa
-  // igual desde el Panel RRHH → Evaluaciones (filtrado por área).
-  consultaColaboradores = soyRRHH
-    ? consultaColaboradores.is("jefe_inmediato_id", null)
-    : consultaColaboradores.eq("jefe_inmediato_id", miId);
+  if (soyRRHH) {
+    // RRHH es respaldo solo de quien no tiene responsable inmediato asignado
+    // -- quien sí lo tiene ya le toca a ese responsable, y RRHH los revisa
+    // igual desde el Panel RRHH → Evaluaciones (filtrado por área).
+    const { data, error } = await supabase
+      .from("colaboradores")
+      .select("id, nombre, codigo, categoria_evaluacion_id, categorias_evaluacion(nombre)")
+      .eq("activo", true)
+      .neq("id", miId)
+      .is("jefe_inmediato_id", null)
+      .order("nombre");
+    if (error) throw error;
+    colaboradores = data ?? [];
+  } else {
+    // Mismo criterio que "Mi equipo" (vacaciones): ver obtener_mi_equipo_evaluacion().
+    const { data, error } = await supabase.rpc("obtener_mi_equipo_evaluacion");
+    if (error) throw error;
+    const filas = (data ?? []) as {
+      colaborador_id: string;
+      nombre: string;
+      codigo: string;
+      categoria_evaluacion_id: string | null;
+      categoria_nombre: string | null;
+    }[];
+    colaboradores = filas.map((c) => ({
+      id: c.colaborador_id,
+      nombre: c.nombre,
+      codigo: c.codigo,
+      categoria_evaluacion_id: c.categoria_evaluacion_id,
+      categorias_evaluacion: c.categoria_nombre ? { nombre: c.categoria_nombre } : null,
+    }));
+  }
 
-  const { data: colaboradores, error } = await consultaColaboradores;
-  if (error) throw error;
-  if (!colaboradores || colaboradores.length === 0) return [];
+  if (colaboradores.length === 0) return [];
 
   const { data: formularios, error: errorFormularios } = await supabase
     .from("formularios_evaluacion")

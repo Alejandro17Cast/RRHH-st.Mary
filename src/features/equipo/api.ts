@@ -17,6 +17,11 @@ export type MiembroEquipo = {
 // `colaboradores_directorio` (nombre/código/tipo/foto, sin campos sensibles)
 // y la función `saldo_de_mi_equipo()`, que internamente ya filtra por el área
 // (o áreas delegadas) de quien llama.
+//
+// El equipo de alguien es la unión de "mismo área (o delegada)" con "su
+// responsable inmediato soy yo": lo segundo es lo que trae a los encargados
+// de área al equipo del director, aunque cada uno esté en un área distinta
+// a la de Dirección.
 export async function obtenerMiEquipo(miId: string): Promise<MiembroEquipo[]> {
   const { data: yo, error: errorYo } = await supabase
     .from("colaboradores_directorio")
@@ -49,12 +54,14 @@ export async function obtenerMiEquipo(miId: string): Promise<MiembroEquipo[]> {
 
   const { data: directorio, error } = await supabase
     .from("colaboradores_directorio")
-    .select("id, nombre, codigo, tipo_personal_nombre, foto_url, area_nombre")
+    .select("id, nombre, codigo, tipo_personal_nombre, foto_url, area_nombre, jefe_inmediato_id")
     .neq("id", miId);
 
   if (error) throw error;
 
-  const miEquipo = (directorio ?? []).filter((c) => areaNombres.has(c.area_nombre));
+  const miEquipo = (directorio ?? []).filter(
+    (c) => areaNombres.has(c.area_nombre) || c.jefe_inmediato_id === miId
+  );
   if (miEquipo.length === 0) return [];
 
   const { data: saldos, error: errorSaldos } = await supabase.rpc("saldo_de_mi_equipo");
