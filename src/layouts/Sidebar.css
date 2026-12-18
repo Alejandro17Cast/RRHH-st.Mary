@@ -342,10 +342,15 @@
     flex-direction: column;
     width: 100%;
     overflow-y: auto;
-    /* Sin esto, un flex item con flex:1 no se encoge más allá del alto de su
-       contenido (su min-height por defecto es "auto"), así que con muchos
-       módulos el <nav> simplemente se desborda debajo del pie en vez de
-       mostrar scroll interno. */
+    /* flex-basis explícito en 0 (no "auto"): que ocupe exactamente el
+       espacio que sobra entre el encabezado y el pie, ni más ni menos.
+       Dejarlo en "flex: 1" a secas (flex-basis: auto) hace que algunos
+       navegadores lo calculen a partir del contenido en vez del espacio
+       disponible, y con muchos módulos eso puede colapsar su altura a 0
+       en vez de mostrar scroll interno. min-height:0 es el complemento
+       necesario: sin eso, el flex item no se encoge más allá del alto de
+       su contenido. */
+    flex: 1 1 0;
     min-height: 0;
   }
 
