@@ -25,6 +25,8 @@ const MOTIVO_LABEL: Record<string, string> = {
   OTRO: "Otro",
 };
 
+const TIPO_LABEL: Record<string, string> = { VACACIONES: "vacaciones", PERMISO: "permiso", SUBSIDIO: "subsidio" };
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -65,7 +67,7 @@ Deno.serve(async (req) => {
     const { data: solicitud, error: errorSolicitud } = await admin
       .from("solicitudes")
       .select(
-        "id, tipo, colaborador_id, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, hora_inicio, hora_fin, duracion, motivo_permiso, motivo_otro, observaciones, email_thread_id, email_message_id, colaboradores!solicitudes_colaborador_id_fkey(id, nombre, correo, jefe_inmediato_id, area_id, areas(nombre))"
+        "id, tipo, colaborador_id, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, hora_inicio, hora_fin, duracion, motivo_permiso, motivo_otro, observaciones, constancia_url, email_thread_id, email_message_id, colaboradores!solicitudes_colaborador_id_fkey(id, nombre, correo, jefe_inmediato_id, area_id, areas(nombre))"
       )
       .eq("id", solicitudId)
       .single();
@@ -111,7 +113,7 @@ Deno.serve(async (req) => {
       if (colaboradorSolicitud.id !== user.id) {
         return json({ error: "Solo puedes notificar tu propia solicitud." }, 403);
       }
-      if (solicitud.tipo !== "VACACIONES" && solicitud.tipo !== "PERMISO") {
+      if (!["VACACIONES", "PERMISO", "SUBSIDIO"].includes(solicitud.tipo)) {
         return json({ ok: true, omitido: "Este tipo de solicitud no envía correo." });
       }
 
@@ -141,10 +143,11 @@ Deno.serve(async (req) => {
             ? solicitud.motivo_otro
             : MOTIVO_LABEL[solicitud.motivo_permiso] ?? solicitud.motivo_permiso
           : null,
+        constanciaUrl: solicitud.constancia_url,
         observaciones: solicitud.observaciones,
       });
 
-      const asunto = `Solicitud de ${solicitud.tipo === "VACACIONES" ? "vacaciones" : "permiso"} — ${colaboradorSolicitud.nombre}`;
+      const asunto = `Solicitud de ${TIPO_LABEL[solicitud.tipo] ?? solicitud.tipo} — ${colaboradorSolicitud.nombre}`;
 
       const resultado = await enviarCorreo({
         impersonar: colaboradorSolicitud.correo,
@@ -204,7 +207,7 @@ Deno.serve(async (req) => {
         esFinal: decision.quienDecide === "RRHH" || decision.quienDecide === "DIRECTOR",
       });
 
-      const asuntoBase = `Solicitud de ${solicitud.tipo === "VACACIONES" ? "vacaciones" : "permiso"} — ${colaboradorSolicitud.nombre}`;
+      const asuntoBase = `Solicitud de ${TIPO_LABEL[solicitud.tipo] ?? solicitud.tipo} — ${colaboradorSolicitud.nombre}`;
 
       const resultado = await enviarCorreo({
         impersonar: solicitante.correo,

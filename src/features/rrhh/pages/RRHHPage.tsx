@@ -12,7 +12,7 @@ import {
   crearSolicitudSubsidio,
   eliminarSolicitudSubsidio,
   restaurarSolicitudSubsidio,
-  actualizarConstanciaSubsidio,
+  actualizarConstanciaRecibida,
   diasSubsidio,
   estaVigenteSubsidio,
   revertirDecisionFinal,
@@ -29,7 +29,7 @@ import {
 import { obtenerPeriodosEvaluacion, type PeriodoEvaluacion } from "../../configuracion/api";
 import { obtenerDetalleRespuesta, type DetalleRespuesta } from "../../evaluacion/api";
 import { DetalleRespuestaVista } from "../../evaluacion/components/DetalleRespuestaVista";
-import { cancelarSolicitud } from "../../formulario/api";
+import { cancelarSolicitud, esMotivoCitaMedica } from "../../formulario/api";
 import {
   obtenerTodosLosColaboradores,
   obtenerOpcionesEdicion,
@@ -557,7 +557,7 @@ export function RRHHPage() {
   async function handleToggleConstancia(id: string, constanciaRecibida: boolean) {
     setActualizandoConstanciaId(id);
     try {
-      await actualizarConstanciaSubsidio(id, constanciaRecibida);
+      await actualizarConstanciaRecibida(id, constanciaRecibida);
       await cargarTodo();
     } catch (err) {
       setErrorAccion(extraerMensaje(err, "No se pudo actualizar la constancia."));
@@ -926,11 +926,39 @@ export function RRHHPage() {
                         {s.colaboradorNombre} <span className="rrhh__solicitud-area">· {s.areaNombre}</span>
                       </p>
                       <p className="rrhh__solicitud-detalle">
-                        {s.tipo === "VACACIONES"
-                          ? `Vacaciones: ${formatFecha(s.fechaInicio!)} al ${formatFecha(s.fechaFin!)} (${formatDias(s.diasSolicitados ?? 0)} días)`
-                          : `Permiso: ${formatFecha(s.fechaPermiso!)} · ${
+                        {s.tipo === "VACACIONES" ? (
+                          `Vacaciones: ${formatFecha(s.fechaInicio!)} al ${formatFecha(s.fechaFin!)} (${formatDias(s.diasSolicitados ?? 0)} días)`
+                        ) : s.tipo === "SUBSIDIO" ? (
+                          <>
+                            {`Subsidio (reposo médico INSS): ${formatFecha(s.fechaInicio!)} al ${formatFecha(s.fechaFin!)}`}
+                            {" · "}
+                            {s.constanciaUrl ? (
+                              <a href={s.constanciaUrl} target="_blank" rel="noreferrer">
+                                Ver constancia
+                              </a>
+                            ) : (
+                              "sin constancia adjunta"
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            {`Permiso: ${formatFecha(s.fechaPermiso!)} · ${
                               DURACION_LABEL[s.duracion ?? ""] ?? s.duracion
                             }`}
+                            {esMotivoCitaMedica(s.motivoPermiso) && (
+                              <>
+                                {" · "}
+                                {s.constanciaUrl ? (
+                                  <a href={s.constanciaUrl} target="_blank" rel="noreferrer">
+                                    Ver constancia
+                                  </a>
+                                ) : (
+                                  "constancia pendiente"
+                                )}
+                              </>
+                            )}
+                          </>
+                        )}
                       </p>
                       <p className="rrhh__solicitud-origen">{ESTADO_ORIGEN_LABEL[s.estado]}</p>
                       {s.observaciones && <p className="rrhh__solicitud-obs">{s.observaciones}</p>}
@@ -1058,15 +1086,31 @@ export function RRHHPage() {
                         {s.tipo === "VACACIONES" ? "Vacaciones" : s.tipo === "SUBSIDIO" ? "Subsidio" : "Permiso"}
                       </td>
                       <td data-label="Detalle">
-                        {s.tipo === "VACACIONES"
-                          ? `${formatFecha(s.fecha_inicio!)} - ${formatFecha(s.fecha_fin!)} (${formatDias(s.dias_solicitados ?? 0)} días)`
-                          : s.tipo === "SUBSIDIO"
-                            ? `${formatFecha(s.fecha_inicio!)} - ${formatFecha(s.fecha_fin!)} (${formatDias(diasSubsidio(s.fecha_inicio, s.fecha_fin))} días)`
-                            : `${formatFecha(s.fecha_permiso!)} · ${
-                                DURACION_LABEL[s.duracion ?? ""] ?? s.duracion
-                              } · ${
-                                s.motivo_permiso === "OTRO" ? s.motivo_otro : MOTIVO_LABEL[s.motivo_permiso ?? ""] ?? s.motivo_permiso
-                              }`}
+                        {s.tipo === "VACACIONES" ? (
+                          `${formatFecha(s.fecha_inicio!)} - ${formatFecha(s.fecha_fin!)} (${formatDias(s.dias_solicitados ?? 0)} días)`
+                        ) : s.tipo === "SUBSIDIO" ? (
+                          `${formatFecha(s.fecha_inicio!)} - ${formatFecha(s.fecha_fin!)} (${formatDias(diasSubsidio(s.fecha_inicio, s.fecha_fin))} días)`
+                        ) : (
+                          <>
+                            {`${formatFecha(s.fecha_permiso!)} · ${
+                              DURACION_LABEL[s.duracion ?? ""] ?? s.duracion
+                            } · ${
+                              s.motivo_permiso === "OTRO" ? s.motivo_otro : MOTIVO_LABEL[s.motivo_permiso ?? ""] ?? s.motivo_permiso
+                            }`}
+                            {esMotivoCitaMedica(s.motivo_permiso) && (
+                              <>
+                                {" · "}
+                                {s.constancia_url ? (
+                                  <a href={s.constancia_url} target="_blank" rel="noreferrer">
+                                    Ver constancia
+                                  </a>
+                                ) : (
+                                  "constancia pendiente"
+                                )}
+                              </>
+                            )}
+                          </>
+                        )}
                       </td>
                       <td data-label="Estado">
                         <span className={`rrhh__badge rrhh__badge--${s.estado.toLowerCase()}`}>
@@ -1086,6 +1130,29 @@ export function RRHHPage() {
                         >
                           {errorPdfId === s.id ? "Reintentar" : "Descargar PDF"}
                         </button>
+                        {s.tipo === "PERMISO" && esMotivoCitaMedica(s.motivo_permiso) && (
+                          <button
+                            type="button"
+                            className={`rrhh__constancia-boton ${
+                              s.constancia_recibida
+                                ? "rrhh__constancia-boton--recibida"
+                                : "rrhh__constancia-boton--pendiente"
+                            }`}
+                            disabled={actualizandoConstanciaId === s.id}
+                            onClick={() => handleToggleConstancia(s.id, !s.constancia_recibida)}
+                            title={s.constancia_recibida ? "Marcar como pendiente" : "Registrar que ya la entregó"}
+                          >
+                            {actualizandoConstanciaId === s.id ? (
+                              "Guardando…"
+                            ) : s.constancia_recibida ? (
+                              <>
+                                <IconoCheck /> Recibida
+                              </>
+                            ) : (
+                              "Marcar entregada"
+                            )}
+                          </button>
+                        )}
                         {s.tipo === "PERMISO" && s.estado === "APROBADA" && s.duracion !== "HORAS" && (
                           s.permisoDeducido ? (
                             <span className="rrhh__badge rrhh__badge--aprobada">Deducido</span>

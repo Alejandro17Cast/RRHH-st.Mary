@@ -75,7 +75,7 @@ export type SolicitudParaRRHH = {
   colaboradorId: string;
   colaboradorNombre: string;
   areaNombre: string;
-  tipo: "VACACIONES" | "PERMISO";
+  tipo: "VACACIONES" | "PERMISO" | "SUBSIDIO";
   estado: "PENDIENTE" | "APROBADA_AREA";
   fechaInicio: string | null;
   fechaFin: string | null;
@@ -83,6 +83,7 @@ export type SolicitudParaRRHH = {
   fechaPermiso: string | null;
   duracion: string | null;
   motivoPermiso: string | null;
+  constanciaUrl: string | null;
   observaciones: string | null;
   creadoEn: string;
   directorRecibido: boolean;
@@ -92,7 +93,7 @@ export async function obtenerSolicitudesParaRRHH(): Promise<SolicitudParaRRHH[]>
   const { data, error } = await supabase
     .from("solicitudes")
     .select(
-      "id, colaborador_id, tipo, estado, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, duracion, motivo_permiso, observaciones, creado_en, director_recibido, colaboradores!solicitudes_colaborador_id_fkey(nombre, areas(nombre))"
+      "id, colaborador_id, tipo, estado, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, duracion, motivo_permiso, constancia_url, observaciones, creado_en, director_recibido, colaboradores!solicitudes_colaborador_id_fkey(nombre, areas(nombre))"
     )
     .in("estado", ["PENDIENTE", "APROBADA_AREA"])
     .order("creado_en", { ascending: true });
@@ -121,6 +122,7 @@ export async function obtenerSolicitudesParaRRHH(): Promise<SolicitudParaRRHH[]>
       fechaPermiso: s.fecha_permiso,
       duracion: s.duracion,
       motivoPermiso: s.motivo_permiso,
+      constanciaUrl: s.constancia_url,
       observaciones: s.observaciones,
       creadoEn: s.creado_en,
       directorRecibido: s.director_recibido,
@@ -258,10 +260,10 @@ export async function restaurarSolicitudSubsidio(datos: {
   if (error) throw error;
 }
 
-// Cuando el colaborador entrega tarde la constancia del INSS (o se registró
-// el subsidio sin ella), RRHH necesita poder marcarla como recibida después
-// sin tener que borrar y volver a crear el subsidio.
-export async function actualizarConstanciaSubsidio(id: string, constanciaRecibida: boolean) {
+// Marca a mano si RRHH ya tiene en físico la constancia médica de una
+// solicitud (subsidio, o permiso por cita médica) -- independiente de si se
+// subió una foto a Drive, por si la entregaron en papel.
+export async function actualizarConstanciaRecibida(id: string, constanciaRecibida: boolean) {
   const { error } = await supabase
     .from("solicitudes")
     .update({ constancia_recibida: constanciaRecibida })
@@ -542,7 +544,7 @@ export async function obtenerTodasLasSolicitudes(): Promise<SolicitudCompleta[]>
     supabase
       .from("solicitudes")
       .select(
-        "id, colaborador_id, tipo, estado, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, hora_inicio, hora_fin, duracion, fecha_regreso, motivo_permiso, motivo_otro, observaciones, constancia_recibida, creado_en, director_recibido, director_recibido_en, colaboradores!solicitudes_colaborador_id_fkey(nombre, cargo, areas(nombre), jefe:jefe_inmediato_id(nombre))"
+        "id, colaborador_id, tipo, estado, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, hora_inicio, hora_fin, duracion, fecha_regreso, motivo_permiso, motivo_otro, observaciones, constancia_recibida, constancia_url, creado_en, director_recibido, director_recibido_en, colaboradores!solicitudes_colaborador_id_fkey(nombre, cargo, areas(nombre), jefe:jefe_inmediato_id(nombre))"
       )
       .order("creado_en", { ascending: false }),
     supabase.from("movimientos_vacaciones").select("solicitud_id").not("solicitud_id", "is", null),
@@ -591,6 +593,7 @@ export async function obtenerTodasLasSolicitudes(): Promise<SolicitudCompleta[]>
       motivo_otro: s.motivo_otro,
       observaciones: s.observaciones,
       constancia_recibida: s.constancia_recibida,
+      constancia_url: s.constancia_url,
       creado_en: s.creado_en,
       director_recibido: s.director_recibido,
       director_recibido_en: s.director_recibido_en,

@@ -1,17 +1,20 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSession } from "../../../auth/AuthProvider";
 import {
   obtenerMiPerfilSolicitud,
   obtenerMisSolicitudes,
   crearSolicitudVacaciones,
   crearSolicitudPermiso,
+  crearSolicitudSubsidio,
+  subirConstancia,
+  esMotivoCitaMedica,
   cancelarSolicitud,
-  calcularDiasHabiles,
   type PerfilSolicitud,
   type Solicitud,
   type DuracionPermiso,
   type MotivoPermiso,
 } from "../api";
+import { notificarNuevaSolicitud } from "../../../lib/notificaciones";
 import { formatDias, formatFecha } from "../../../utils/format";
 import { imprimirSolicitud } from "../../../utils/imprimirSolicitud";
 import "./FormularioSolicitudPage.css";
@@ -46,7 +49,7 @@ const ESTADO_LABEL: Record<Solicitud["estado"], string> = {
 
 const ESTADOS_CANCELABLES: Solicitud["estado"][] = ["PENDIENTE", "APROBADA_AREA", "APROBADA"];
 
-type Tipo = "VACACIONES" | "PERMISO";
+type Tipo = "VACACIONES" | "PERMISO" | "SUBSIDIO";
 
 function extraerMensaje(err: unknown, fallback: string): string {
   if (
@@ -73,8 +76,6 @@ export function FormularioSolicitudPage() {
   const [fechaInicio, setFechaInicio] = useState("");
   const [fechaFin, setFechaFin] = useState("");
   const [fechaRegresoVacaciones, setFechaRegresoVacaciones] = useState("");
-  const [diasVacacionesPreview, setDiasVacacionesPreview] = useState<number | null>(null);
-  const [calculandoDiasVacaciones, setCalculandoDiasVacaciones] = useState(false);
 
   const [fechaPermiso, setFechaPermiso] = useState("");
   const [horaInicio, setHoraInicio] = useState("");
@@ -83,11 +84,22 @@ export function FormularioSolicitudPage() {
   const [fechaRegresoPermiso, setFechaRegresoPermiso] = useState("");
   const [motivoPermiso, setMotivoPermiso] = useState<MotivoPermiso>("CITA_MEDICA");
   const [motivoOtro, setMotivoOtro] = useState("");
+  const [constanciaPermisoArchivo, setConstanciaPermisoArchivo] = useState<File | null>(null);
+
+  const [fechaInicioSubsidio, setFechaInicioSubsidio] = useState("");
+  const [fechaFinSubsidio, setFechaFinSubsidio] = useState("");
+  const [constanciaArchivo, setConstanciaArchivo] = useState<File | null>(null);
 
   const [observaciones, setObservaciones] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [errorForm, setErrorForm] = useState("");
   const [confirmacion, setConfirmacion] = useState(false);
+
+  const [subiendoConstanciaId, setSubiendoConstanciaId] = useState<string | null>(null);
+  const [errorConstanciaId, setErrorConstanciaId] = useState<string | null>(null);
+
+  const inputConstanciaRef = useRef<HTMLInputElement>(null);
+  const inputConstanciaPermisoRef = useRef<HTMLInputElement>(null);
 
   async function cargar(colaboradorId: string) {
     try {
@@ -122,49 +134,6 @@ export function FormularioSolicitudPage() {
     };
   }, [session?.user.id]);
 
-  useEffect(() => {
-    const colaboradorId = session?.user.id;
-    if (tipo !== "VACACIONES" || !colaboradorId || !fechaInicio || !fechaFin || fechaFin < fechaInicio) {
-      setDiasVacacionesPreview(null);
-      return;
-    }
-
-    let cancelled = false;
-    setCalculandoDiasVacaciones(true);
-    calcularDiasHabiles(colaboradorId, fechaInicio, fechaFin)
-      .then((dias) => {
-        if (!cancelled) setDiasVacacionesPreview(dias);
-      })
-      .catch(() => {
-        if (!cancelled) setDiasVacacionesPreview(null);
-      })
-      .finally(() => {
-        if (!cancelled) setCalculandoDiasVacaciones(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [tipo, fechaInicio, fechaFin, session?.user.id]);
-
-  const diasPermisoPreview = (() => {
-    if (duracion === "DIA_COMPLETO") return 1;
-    if (duracion === "MEDIO_DIA") return 0.5;
-    if (duracion === "VARIOS_DIAS") {
-      if (!fechaPermiso || !fechaRegresoPermiso || fechaRegresoPermiso < fechaPermiso) return null;
-      const ms = new Date(fechaRegresoPermiso).getTime() - new Date(fechaPermiso).getTime();
-      return Math.round(ms / (1000 * 60 * 60 * 24));
-    }
-    return null;
-  })();
-
-  const horasPermisoPreview = (() => {
-    if (duracion !== "HORAS" || !horaInicio || !horaFin || horaFin <= horaInicio) return null;
-    const [hIni, mIni] = horaInicio.split(":").map(Number);
-    const [hFin, mFin] = horaFin.split(":").map(Number);
-    return (hFin * 60 + mFin - (hIni * 60 + mIni)) / 60;
-  })();
-
   function limpiarFormulario() {
     setFechaInicio("");
     setFechaFin("");
@@ -176,6 +145,10 @@ export function FormularioSolicitudPage() {
     setFechaRegresoPermiso("");
     setMotivoPermiso("CITA_MEDICA");
     setMotivoOtro("");
+    setConstanciaPermisoArchivo(null);
+    setFechaInicioSubsidio("");
+    setFechaFinSubsidio("");
+    setConstanciaArchivo(null);
     setObservaciones("");
   }
 
@@ -202,7 +175,7 @@ export function FormularioSolicitudPage() {
         setErrorForm("La fecha de regreso no puede ser anterior al fin de las vacaciones.");
         return;
       }
-    } else {
+    } else if (tipo === "PERMISO") {
       if (!fechaPermiso || !duracion || !motivoPermiso) {
         setErrorForm("Completa la fecha, la duración y el motivo del permiso.");
         return;
@@ -220,6 +193,19 @@ export function FormularioSolicitudPage() {
         setErrorForm("La hora de fin debe ser posterior a la hora de inicio.");
         return;
       }
+    } else {
+      if (!fechaInicioSubsidio || !fechaFinSubsidio) {
+        setErrorForm("Completa el período del subsidio.");
+        return;
+      }
+      if (fechaFinSubsidio < fechaInicioSubsidio) {
+        setErrorForm("La fecha de fin no puede ser anterior a la fecha de inicio.");
+        return;
+      }
+      if (!constanciaArchivo) {
+        setErrorForm("Adjunta una foto o escaneo de la constancia del INSS.");
+        return;
+      }
     }
 
     setEnviando(true);
@@ -233,8 +219,8 @@ export function FormularioSolicitudPage() {
           fechaRegreso: fechaRegresoVacaciones,
           observaciones: observacionesLimpias,
         });
-      } else {
-        await crearSolicitudPermiso({
+      } else if (tipo === "PERMISO") {
+        const solicitudId = await crearSolicitudPermiso({
           colaboradorId,
           fechaPermiso,
           horaInicio,
@@ -245,6 +231,44 @@ export function FormularioSolicitudPage() {
           motivoOtro: motivoOtro.trim(),
           observaciones: observacionesLimpias,
         });
+
+        if (esMotivoCitaMedica(motivoPermiso) && constanciaPermisoArchivo) {
+          try {
+            await subirConstancia(solicitudId, constanciaPermisoArchivo);
+          } catch (errConstancia) {
+            await cargar(colaboradorId);
+            limpiarFormulario();
+            setErrorForm(
+              `La solicitud se guardó, pero la constancia no se pudo subir (${extraerMensaje(
+                errConstancia,
+                "intenta de nuevo"
+              )}). Puedes volver a intentarlo desde "Mis solicitudes".`
+            );
+            return;
+          }
+        }
+      } else {
+        const solicitudId = await crearSolicitudSubsidio({
+          colaboradorId,
+          fechaInicio: fechaInicioSubsidio,
+          fechaFin: fechaFinSubsidio,
+          observaciones: observacionesLimpias,
+        });
+
+        try {
+          await subirConstancia(solicitudId, constanciaArchivo!);
+          void notificarNuevaSolicitud(solicitudId);
+        } catch (errConstancia) {
+          await cargar(colaboradorId);
+          limpiarFormulario();
+          setErrorForm(
+            `La solicitud se guardó, pero la constancia no se pudo subir (${extraerMensaje(
+              errConstancia,
+              "intenta de nuevo"
+            )}). Puedes volver a intentarlo desde "Mis solicitudes".`
+          );
+          return;
+        }
       }
 
       await cargar(colaboradorId);
@@ -254,6 +278,25 @@ export function FormularioSolicitudPage() {
       setErrorForm(extraerMensaje(err, "No se pudo enviar la solicitud. Intenta de nuevo."));
     } finally {
       setEnviando(false);
+    }
+  }
+
+  async function handleSubirConstancia(solicitudId: string, archivo: File, tipo: Tipo) {
+    setErrorConstanciaId(null);
+    setSubiendoConstanciaId(solicitudId);
+    try {
+      await subirConstancia(solicitudId, archivo);
+      // Para subsidio, el correo de "nueva solicitud" se difirió hasta que la
+      // constancia quedara adjunta (ver handleSubmit); para permiso ya se
+      // notificó al crearlo, así que aquí solo se re-notificaría de más.
+      if (tipo === "SUBSIDIO") void notificarNuevaSolicitud(solicitudId);
+      const colaboradorId = session?.user.id;
+      if (colaboradorId) await cargar(colaboradorId);
+    } catch (err) {
+      setErrorConstanciaId(solicitudId);
+      setErrorForm(extraerMensaje(err, "No se pudo subir la constancia. Intenta de nuevo."));
+    } finally {
+      setSubiendoConstanciaId(null);
     }
   }
 
@@ -349,10 +392,16 @@ export function FormularioSolicitudPage() {
               />
               Permiso
             </label>
+            <label>
+              <input
+                type="radio"
+                name="tipo"
+                checked={tipo === "SUBSIDIO"}
+                onChange={() => setTipo("SUBSIDIO")}
+              />
+              Subsidio (reposo médico INSS)
+            </label>
           </div>
-          <p className="formulario__nota">
-            La deducción de salario no está disponible todavía en este sistema.
-          </p>
         </section>
 
         {tipo === "VACACIONES" ? (
@@ -376,12 +425,56 @@ export function FormularioSolicitudPage() {
                 />
               </label>
             </div>
+          </section>
+        ) : tipo === "SUBSIDIO" ? (
+          <section className="formulario__seccion formulario__seccion--subsidio">
+            <h2 className="formulario__seccion-titulo">Solicitud de subsidio</h2>
+            <div className="formulario__fila">
+              <label className="formulario__campo">
+                Del
+                <input
+                  type="date"
+                  required
+                  value={fechaInicioSubsidio}
+                  onChange={(e) => setFechaInicioSubsidio(e.target.value)}
+                />
+              </label>
+              <label className="formulario__campo">
+                Al
+                <input
+                  type="date"
+                  required
+                  value={fechaFinSubsidio}
+                  onChange={(e) => setFechaFinSubsidio(e.target.value)}
+                />
+              </label>
+            </div>
+
+            <div className="formulario__campo">
+              <span>Foto o escaneo de la constancia del INSS</span>
+              <div className="formulario__adjunto">
+                <button
+                  type="button"
+                  className="formulario__boton-archivo"
+                  onClick={() => inputConstanciaRef.current?.click()}
+                >
+                  {constanciaArchivo ? "Cambiar archivo" : "Seleccionar archivo"}
+                </button>
+                <span className="formulario__adjunto-nombre">
+                  {constanciaArchivo ? constanciaArchivo.name : "Ningún archivo seleccionado"}
+                </span>
+                <input
+                  ref={inputConstanciaRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  onChange={(e) => setConstanciaArchivo(e.target.files?.[0] ?? null)}
+                  hidden
+                />
+              </div>
+              <p className="formulario__nota">JPG, PNG, WEBP o PDF · máximo 8 MB</p>
+            </div>
             <p className="formulario__nota">
-              {calculandoDiasVacaciones
-                ? "Calculando días hábiles…"
-                : diasVacacionesPreview !== null
-                  ? `Serían ${formatDias(diasVacacionesPreview)} días hábiles (excluyendo fines de semana y feriados).`
-                  : "El total de días se calcula automáticamente (excluyendo fines de semana y feriados)."}
+              Este subsidio quedará pendiente hasta que RRHH revise la constancia y lo apruebe.
             </p>
           </section>
         ) : (
@@ -417,17 +510,6 @@ export function FormularioSolicitudPage() {
                   </label>
                 ))}
               </div>
-              {diasPermisoPreview !== null && (
-                <p className="formulario__nota">
-                  Equivale a {formatDias(diasPermisoPreview)} día(s).
-                </p>
-              )}
-              {horasPermisoPreview !== null && (
-                <p className="formulario__nota">
-                  Duración: {formatDias(horasPermisoPreview)} hora(s). Un permiso por horas no descuenta días de
-                  vacaciones.
-                </p>
-              )}
             </div>
 
             <label className="formulario__campo">
@@ -463,6 +545,34 @@ export function FormularioSolicitudPage() {
                 />
               )}
             </div>
+
+            {esMotivoCitaMedica(motivoPermiso) && (
+              <div className="formulario__campo">
+                <span>Constancia médica (opcional)</span>
+                <div className="formulario__adjunto">
+                  <button
+                    type="button"
+                    className="formulario__boton-archivo"
+                    onClick={() => inputConstanciaPermisoRef.current?.click()}
+                  >
+                    {constanciaPermisoArchivo ? "Cambiar archivo" : "Seleccionar archivo"}
+                  </button>
+                  <span className="formulario__adjunto-nombre">
+                    {constanciaPermisoArchivo ? constanciaPermisoArchivo.name : "Ningún archivo seleccionado"}
+                  </span>
+                  <input
+                    ref={inputConstanciaPermisoRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,application/pdf"
+                    onChange={(e) => setConstanciaPermisoArchivo(e.target.files?.[0] ?? null)}
+                    hidden
+                  />
+                </div>
+                <p className="formulario__nota">
+                  Si no la tienes a mano ahora, puedes subirla después desde "Mis solicitudes".
+                </p>
+              </div>
+            )}
           </section>
         )}
 
@@ -507,15 +617,35 @@ export function FormularioSolicitudPage() {
                         : formatFecha(s.fecha_permiso!)}
                     </td>
                     <td data-label="Detalle">
-                      {s.tipo === "VACACIONES"
-                        ? `${formatDias(s.dias_solicitados ?? 0)} días`
-                        : s.tipo === "SUBSIDIO"
-                          ? s.constancia_recibida
-                            ? "Constancia recibida"
-                            : "Constancia pendiente"
-                          : `${DURACION_LABEL[s.duracion!]} · ${
-                              s.motivo_permiso === "OTRO" ? s.motivo_otro : MOTIVO_LABEL[s.motivo_permiso!]
-                            }`}
+                      {s.tipo === "VACACIONES" ? (
+                        `${formatDias(s.dias_solicitados ?? 0)} días`
+                      ) : s.tipo === "SUBSIDIO" ? (
+                        s.constancia_url ? (
+                          <a href={s.constancia_url} target="_blank" rel="noreferrer">
+                            Ver constancia
+                          </a>
+                        ) : (
+                          "Constancia pendiente"
+                        )
+                      ) : (
+                        <>
+                          {`${DURACION_LABEL[s.duracion!]} · ${
+                            s.motivo_permiso === "OTRO" ? s.motivo_otro : MOTIVO_LABEL[s.motivo_permiso!]
+                          }`}
+                          {esMotivoCitaMedica(s.motivo_permiso) && (
+                            <>
+                              {" · "}
+                              {s.constancia_url ? (
+                                <a href={s.constancia_url} target="_blank" rel="noreferrer">
+                                  Ver constancia
+                                </a>
+                              ) : (
+                                "constancia pendiente"
+                              )}
+                            </>
+                          )}
+                        </>
+                      )}
                     </td>
                     <td data-label="Estado">
                       <span className={`formulario__badge formulario__badge--${s.estado.toLowerCase()}`}>
@@ -528,17 +658,44 @@ export function FormularioSolicitudPage() {
                       )}
                     </td>
                     <td data-label="Acciones" className="formulario__acciones">
-                      {/* Un subsidio lo corrige o cancela RRHH, no el propio colaborador. */}
-                      {s.tipo !== "SUBSIDIO" && ESTADOS_CANCELABLES.includes(s.estado) && (
-                        <button
-                          type="button"
-                          className="formulario__boton-cancelar"
-                          disabled={cancelandoId === s.id}
-                          onClick={() => handleCancelar(s.id)}
-                        >
-                          {cancelandoId === s.id ? "Cancelando…" : "Cancelar"}
-                        </button>
-                      )}
+                      {/* Un subsidio ya aprobado (lo cargó RRHH) solo lo corrige o cancela RRHH;
+                          uno que el propio colaborador autoregistró y sigue PENDIENTE sí lo puede cancelar. */}
+                      {(s.tipo !== "SUBSIDIO" || s.estado === "PENDIENTE") &&
+                        ESTADOS_CANCELABLES.includes(s.estado) && (
+                          <button
+                            type="button"
+                            className="formulario__boton-cancelar"
+                            disabled={cancelandoId === s.id}
+                            onClick={() => handleCancelar(s.id)}
+                          >
+                            {cancelandoId === s.id ? "Cancelando…" : "Cancelar"}
+                          </button>
+                        )}
+                      {((s.tipo === "SUBSIDIO" && s.estado === "PENDIENTE") ||
+                        (s.tipo === "PERMISO" &&
+                          esMotivoCitaMedica(s.motivo_permiso) &&
+                          s.estado !== "CANCELADA" &&
+                          s.estado !== "RECHAZADA")) &&
+                        !s.constancia_url && (
+                          <label className="formulario__boton-subir-constancia">
+                            {subiendoConstanciaId === s.id
+                              ? "Subiendo…"
+                              : errorConstanciaId === s.id
+                                ? "Reintentar constancia"
+                                : "Adjuntar constancia"}
+                            <input
+                              type="file"
+                              hidden
+                              accept="image/jpeg,image/png,image/webp,application/pdf"
+                              disabled={subiendoConstanciaId === s.id}
+                              onChange={(e) => {
+                                const archivo = e.target.files?.[0];
+                                e.target.value = "";
+                                if (archivo) void handleSubirConstancia(s.id, archivo, s.tipo);
+                              }}
+                            />
+                          </label>
+                        )}
                       <button
                         type="button"
                         className="formulario__boton-pdf"

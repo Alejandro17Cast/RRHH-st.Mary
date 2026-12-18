@@ -80,8 +80,8 @@ export type DetalleNuevaSolicitud = {
   logoUrl: string;
   nombreSolicitante: string;
   areaNombre: string;
-  tipo: "VACACIONES" | "PERMISO";
-  // Vacaciones
+  tipo: "VACACIONES" | "PERMISO" | "SUBSIDIO";
+  // Vacaciones y Subsidio
   fechaInicio?: string | null;
   fechaFin?: string | null;
   diasSolicitados?: number | null;
@@ -91,8 +91,12 @@ export type DetalleNuevaSolicitud = {
   horaFin?: string | null;
   duracionLabel?: string | null;
   motivoLabel?: string | null;
+  // Subsidio
+  constanciaUrl?: string | null;
   observaciones?: string | null;
 };
+
+const TIPO_LABEL = { VACACIONES: "vacaciones", PERMISO: "permiso", SUBSIDIO: "subsidio" } as const;
 
 function formatearFecha(iso: string | null | undefined): string {
   if (!iso) return "—";
@@ -104,34 +108,47 @@ function formatearFecha(iso: string | null | undefined): string {
 }
 
 export function plantillaNuevaSolicitud(d: DetalleNuevaSolicitud): string {
-  const esVacaciones = d.tipo === "VACACIONES";
+  const filas =
+    d.tipo === "VACACIONES"
+      ? [
+          fila("Colaborador", escapeHtml(d.nombreSolicitante)),
+          fila("Área", escapeHtml(d.areaNombre)),
+          fila("Tipo", "Vacaciones"),
+          fila("Período", `Del ${formatearFecha(d.fechaInicio)} al ${formatearFecha(d.fechaFin)}`),
+          fila("Días", d.diasSolicitados != null ? `${d.diasSolicitados} días` : "—"),
+        ]
+      : d.tipo === "SUBSIDIO"
+        ? [
+            fila("Colaborador", escapeHtml(d.nombreSolicitante)),
+            fila("Área", escapeHtml(d.areaNombre)),
+            fila("Tipo", "Subsidio (reposo médico INSS)"),
+            fila("Período", `Del ${formatearFecha(d.fechaInicio)} al ${formatearFecha(d.fechaFin)}`),
+            fila(
+              "Constancia",
+              d.constanciaUrl
+                ? `<a href="${escapeHtml(d.constanciaUrl)}" style="color:${AZUL_STM};">Ver constancia adjunta</a>`
+                : "No adjunta"
+            ),
+            ...(d.observaciones ? [fila("Observaciones", escapeHtml(d.observaciones))] : []),
+          ]
+        : [
+            fila("Colaborador", escapeHtml(d.nombreSolicitante)),
+            fila("Área", escapeHtml(d.areaNombre)),
+            fila("Tipo", "Permiso"),
+            fila("Fecha", formatearFecha(d.fechaPermiso)),
+            fila(
+              "Horario",
+              d.horaInicio || d.horaFin ? `De ${d.horaInicio ?? "—"} a ${d.horaFin ?? "—"}` : "No especificado"
+            ),
+            fila("Duración", escapeHtml(d.duracionLabel ?? "—")),
+            fila("Motivo", escapeHtml(d.motivoLabel ?? "—")),
+            ...(d.observaciones ? [fila("Observaciones", escapeHtml(d.observaciones))] : []),
+          ];
 
-  const filas = esVacaciones
-    ? [
-        fila("Colaborador", escapeHtml(d.nombreSolicitante)),
-        fila("Área", escapeHtml(d.areaNombre)),
-        fila("Tipo", "Vacaciones"),
-        fila("Período", `Del ${formatearFecha(d.fechaInicio)} al ${formatearFecha(d.fechaFin)}`),
-        fila("Días", d.diasSolicitados != null ? `${d.diasSolicitados} días` : "—"),
-      ]
-    : [
-        fila("Colaborador", escapeHtml(d.nombreSolicitante)),
-        fila("Área", escapeHtml(d.areaNombre)),
-        fila("Tipo", "Permiso"),
-        fila("Fecha", formatearFecha(d.fechaPermiso)),
-        fila(
-          "Horario",
-          d.horaInicio || d.horaFin ? `De ${d.horaInicio ?? "—"} a ${d.horaFin ?? "—"}` : "No especificado"
-        ),
-        fila("Duración", escapeHtml(d.duracionLabel ?? "—")),
-        fila("Motivo", escapeHtml(d.motivoLabel ?? "—")),
-        ...(d.observaciones ? [fila("Observaciones", escapeHtml(d.observaciones))] : []),
-      ];
+  const etiquetaTipo = TIPO_LABEL[d.tipo];
 
   const contenido = `
-    <h1 style="margin:0 0 4px;color:${AZUL_STM};font-size:18px;">Nueva solicitud de ${
-    esVacaciones ? "vacaciones" : "permiso"
-  }</h1>
+    <h1 style="margin:0 0 4px;color:${AZUL_STM};font-size:18px;">Nueva solicitud de ${etiquetaTipo}</h1>
     <p style="margin:0 0 16px;color:${GRIS_TEXTO};font-size:14px;line-height:1.5;">
       <strong>${escapeHtml(d.nombreSolicitante)}</strong> envió una solicitud y llenó el formato
       correspondiente. Necesita tu revisión.
@@ -145,7 +162,7 @@ export function plantillaNuevaSolicitud(d: DetalleNuevaSolicitud): string {
       este mismo hilo.
     </p>`;
 
-  return envoltorio(d.logoUrl, `Solicitud de ${esVacaciones ? "vacaciones" : "permiso"}`, AZUL_STM, contenido);
+  return envoltorio(d.logoUrl, `Solicitud de ${etiquetaTipo}`, AZUL_STM, contenido);
 }
 
 export type DetalleDecision = {

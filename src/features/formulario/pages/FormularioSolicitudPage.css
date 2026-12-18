@@ -157,14 +157,16 @@
 
 /* barra de color sólido arriba, igual que el formato impreso de RRHH */
 .formulario__seccion--vacaciones,
-.formulario__seccion--permiso {
+.formulario__seccion--permiso,
+.formulario__seccion--subsidio {
   padding-top: 0;
   border: none;
   position: relative;
 }
 
 .formulario__seccion--vacaciones::before,
-.formulario__seccion--permiso::before {
+.formulario__seccion--permiso::before,
+.formulario__seccion--subsidio::before {
   content: "";
   display: block;
   height: 0.6rem;
@@ -179,8 +181,13 @@
   background: var(--f-navy);
 }
 
+.formulario__seccion--subsidio::before {
+  background: var(--f-amber-ink);
+}
+
 .formulario__seccion--vacaciones .formulario__seccion-titulo,
-.formulario__seccion--permiso .formulario__seccion-titulo {
+.formulario__seccion--permiso .formulario__seccion-titulo,
+.formulario__seccion--subsidio .formulario__seccion-titulo {
   padding-top: 0.6rem;
 }
 
@@ -218,7 +225,8 @@
 
 .formulario__tipo {
   display: flex;
-  gap: 1.75rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.75rem;
   font-size: 0.9rem;
   font-weight: 600;
 }
@@ -285,6 +293,39 @@
   background: #fff;
   border-color: var(--f-navy);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--f-navy) 12%, transparent);
+}
+
+.formulario__adjunto {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.formulario__boton-archivo {
+  flex-shrink: 0;
+  border: 1px solid var(--f-border);
+  background: var(--f-bg);
+  color: var(--f-navy);
+  padding: 0.65rem 1rem;
+  border-radius: var(--f-radius-md);
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.formulario__boton-archivo:hover {
+  background: #fff;
+  border-color: var(--f-navy);
+}
+
+.formulario__adjunto-nombre {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--f-text);
+  overflow-wrap: anywhere;
 }
 
 .formulario__opciones {
@@ -478,6 +519,25 @@
   border-color: var(--f-navy);
 }
 
+.formulario__boton-subir-constancia {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--f-border);
+  background: var(--f-card);
+  color: var(--f-navy);
+  padding: 0.4rem 0.8rem;
+  border-radius: var(--f-radius-pill);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.formulario__boton-subir-constancia:hover {
+  background: var(--f-bg);
+  border-color: var(--f-navy);
+}
+
 /* ==========================================================================
    Responsive
    ========================================================================== */
@@ -488,12 +548,13 @@
   }
 
   .formulario__seccion--vacaciones::before,
-  .formulario__seccion--permiso::before {
+  .formulario__seccion--permiso::before,
+  .formulario__seccion--subsidio::before {
     margin: 0 -1.1rem 0.4rem;
   }
 
   .formulario__tipo {
-    gap: 1rem;
+    gap: 0.75rem 1rem;
   }
 
   .formulario__enviar {
@@ -582,11 +643,13 @@
 
 .formulario__enviar:active:not(:disabled),
 .formulario__boton-cancelar:active:not(:disabled),
-.formulario__boton-pdf:active {
+.formulario__boton-pdf:active,
+.formulario__boton-subir-constancia:active {
   transform: scale(0.96);
 }
 
-.formulario__boton-pdf {
+.formulario__boton-pdf,
+.formulario__boton-subir-constancia {
   transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
 }
 
