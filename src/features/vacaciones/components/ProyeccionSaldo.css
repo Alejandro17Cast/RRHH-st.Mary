@@ -28,3 +28,9 @@
   margin: 0;
   font-size: 0.9rem;
 }
+
+.proyeccion__nota {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--card-muted);
+}

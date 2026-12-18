@@ -8,6 +8,7 @@ import {
   type Movimiento,
   type ResumenSaldo as ResumenSaldoType,
   type Notificacion,
+  type VacacionAprobada,
 } from "../api";
 import { obtenerFeriados } from "../../configuracion/api";
 import { formatDias, formatFecha } from "../../../utils/format";
@@ -29,7 +30,7 @@ const TIPO_LABEL: Record<Movimiento["tipo"], string> = {
 export function VacacionesPage() {
   const { session } = useSession();
   const [movimientos, setMovimientos] = useState<Movimiento[]>([]);
-  const [vacacionesAprobadas, setVacacionesAprobadas] = useState<{ fecha_inicio: string; fecha_fin: string }[]>([]);
+  const [vacacionesAprobadas, setVacacionesAprobadas] = useState<VacacionAprobada[]>([]);
   const [resumen, setResumen] = useState<ResumenSaldoType | null>(null);
   const [notificaciones, setNotificaciones] = useState<Notificacion[]>([]);
   const [feriados, setFeriados] = useState<{ fecha: string; nombre: string }[]>([]);
@@ -129,7 +130,11 @@ export function VacacionesPage() {
         <section className="vacaciones__columna">
           <h2 className="vacaciones__subtitulo">Proyección</h2>
           {resumen && (
-            <ProyeccionSaldo saldoActual={resumen.disponibles} diasPorAnio={resumen.diasPorAnio} />
+            <ProyeccionSaldo
+              saldoActual={resumen.disponibles}
+              diasPorAnio={resumen.diasPorAnio}
+              vacacionesAprobadas={vacacionesAprobadas}
+            />
           )}
 
           <h2 className="vacaciones__subtitulo vacaciones__subtitulo--espaciado">Calendario personal</h2>

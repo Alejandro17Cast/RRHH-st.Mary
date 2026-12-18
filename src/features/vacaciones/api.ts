@@ -1,6 +1,6 @@
 import { supabase } from "../../lib/supabase";
 import { unoDeRelacion } from "../../utils/supabase-helpers";
-import { leerFecha } from "../../utils/format";
+import { leerFecha, aFechaISO } from "../../utils/format";
 
 export type Movimiento = {
   id: string;
@@ -52,13 +52,13 @@ export async function obtenerMisMovimientos(colaboradorId: string) {
 export async function obtenerMisVacacionesAprobadas(colaboradorId: string) {
   const { data, error } = await supabase
     .from("solicitudes")
-    .select("fecha_inicio, fecha_fin")
+    .select("fecha_inicio, fecha_fin, dias_solicitados")
     .eq("colaborador_id", colaboradorId)
     .eq("tipo", "VACACIONES")
     .eq("estado", "APROBADA");
 
   if (error) throw error;
-  return data as { fecha_inicio: string; fecha_fin: string }[];
+  return data as { fecha_inicio: string; fecha_fin: string; dias_solicitados: number | null }[];
 }
 
 export async function obtenerResumenSaldo(colaboradorId: string): Promise<ResumenSaldo> {
@@ -115,13 +115,40 @@ export async function obtenerResumenSaldo(colaboradorId: string): Promise<Resume
   };
 }
 
-export function proyectarSaldo(saldoActual: number, diasPorAnio: number, fechaFutura: string): number {
+/** Vacaciones aprobadas cuyo período todavía no se descuenta del saldo (eso
+ * pasa solo), porque su fecha_fin aún no pasa -- las mismas que muestra el
+ * calendario personal. */
+export type VacacionAprobada = { fecha_inicio: string; fecha_fin: string; dias_solicitados: number | null };
+
+export function proyectarSaldo(
+  saldoActual: number,
+  diasPorAnio: number,
+  fechaFutura: string,
+  vacacionesAprobadas: VacacionAprobada[] = []
+): number {
   const hoy = new Date();
   const fin = leerFecha(fechaFutura);
   let meses = (fin.getFullYear() - hoy.getFullYear()) * 12 + (fin.getMonth() - hoy.getMonth());
   if (meses < 0) meses = 0;
   const devengoMensual = diasPorAnio / 12;
-  return Math.round((saldoActual + meses * devengoMensual) * 100) / 100;
+
+  // Una vacación aprobada se descuenta sola (automáticamente) en cuanto pasa
+  // su fecha_fin. Para la fecha que se está proyectando, cualquier período
+  // que para entonces ya haya concluido debe restarse -- si no, la
+  // proyección mostraría días que en la práctica ya se van a haber gastado.
+  // Un período que todavía no concluye para esa fecha no se resta: no se
+  // habrá descontado todavía en el sistema real.
+  const hoyIso = aFechaISO(hoy);
+  const diasPorDescontar = vacacionesAprobadas
+    .filter((v) => v.fecha_fin > hoyIso && v.fecha_fin <= fechaFutura)
+    .reduce((total, v) => {
+      const dias =
+        v.dias_solicitados ??
+        Math.round((leerFecha(v.fecha_fin).getTime() - leerFecha(v.fecha_inicio).getTime()) / 86_400_000) + 1;
+      return total + dias;
+    }, 0);
+
+  return Math.round((saldoActual + meses * devengoMensual - diasPorDescontar) * 100) / 100;
 }
 
 export async function obtenerMisNotificaciones(colaboradorId: string) {
