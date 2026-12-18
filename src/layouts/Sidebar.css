@@ -254,7 +254,12 @@
     z-index: 45;
   }
 
-  /* El panel completo (con todo su texto) se desliza desde la izquierda. */
+  /* El panel completo (con todo su texto) se desliza desde la izquierda.
+     Se fija la altura con dvh (no solo top/bottom): en varios navegadores
+     móviles, cuando la barra de direcciones está visible, un elemento fijo
+     puede terminar más alto que el área realmente visible, empujando el pie
+     (nombre + cerrar sesión) fuera de la pantalla. 100dvh sigue el alto
+     visible real; 100vh queda como respaldo para navegadores sin soporte. */
   .sidebar,
   .sidebar--colapsado {
     position: fixed;
@@ -263,6 +268,8 @@
     left: 0;
     width: 82vw;
     max-width: 320px;
+    height: 100vh;
+    height: 100dvh;
     margin: 0;
     padding: 1.25rem 1rem;
     padding-top: calc(1.25rem + env(safe-area-inset-top, 0px));
@@ -327,14 +334,27 @@
     height: 18px;
   }
 
+  .sidebar__top {
+    flex-shrink: 0;
+  }
+
   .sidebar__nav {
     flex-direction: column;
     width: 100%;
     overflow-y: auto;
+    /* Sin esto, un flex item con flex:1 no se encoge más allá del alto de su
+       contenido (su min-height por defecto es "auto"), así que con muchos
+       módulos el <nav> simplemente se desborda debajo del pie en vez de
+       mostrar scroll interno. */
+    min-height: 0;
   }
 
   .sidebar__item {
     padding: 0.85rem 0.9rem;
+  }
+
+  .sidebar__footer {
+    flex-shrink: 0;
   }
 }
 .sidebar__avatar {
