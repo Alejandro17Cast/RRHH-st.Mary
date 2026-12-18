@@ -257,6 +257,22 @@ export function Sidebar() {
           </button>
         </div>
 
+        {/* DIAGNÓSTICO TEMPORAL -- quitar apenas se resuelva el corte en iOS. */}
+        <p
+          style={{
+            background: "#ff0000",
+            color: "#ffffff",
+            fontSize: "11px",
+            padding: "6px",
+            margin: 0,
+            wordBreak: "break-all",
+          }}
+        >
+          DEBUG: modulos={modulosVisibles.length} rol={colaborador?.rol ?? "null"} vv=
+          {typeof window !== "undefined" ? (window.visualViewport?.height ?? "sin-vv") : "ssr"} ih=
+          {typeof window !== "undefined" ? window.innerHeight : "ssr"}
+        </p>
+
         <nav className="sidebar__nav">
           {modulosVisibles.map((modulo) => (
             <NavLink
