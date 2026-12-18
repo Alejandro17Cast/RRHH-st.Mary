@@ -92,11 +92,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
+    const TIEMPO_INACTIVIDAD_MS = 5 * 60_000; // 5 minutos con la pestaña fuera de foco
+
     function handleVisibilityChange() {
       if (document.hidden) {
         timeoutId = setTimeout(() => {
           void supabase.auth.signOut();
-        }, 40_000);
+        }, TIEMPO_INACTIVIDAD_MS);
       } else if (timeoutId) {
         clearTimeout(timeoutId);
         timeoutId = undefined;
