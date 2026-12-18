@@ -354,7 +354,16 @@
   .sidebar__nav {
     flex-direction: column;
     width: 100%;
-    flex-shrink: 0;
+    /* La regla base (la de computadora, más arriba en este archivo) le pone
+       "flex: 1" -- o sea flex-grow:1, flex-shrink:1, Y flex-basis:0%. Si
+       solo se anula flex-shrink acá, flex-basis se queda en 0%, y Safari
+       calcula el tamaño mínimo automático distinto a Chrome en ese caso
+       exacto (confirmado real en iPhone 14 y 14 Pro Max: el <nav> colapsaba
+       a 0 aunque en Chrome se viera bien). "flex: none" (= flex-grow:0,
+       flex-shrink:0, flex-basis:auto) saca al <nav> por completo de
+       cualquier reparto de espacio: su alto es sencillamente el de su
+       contenido, sin ninguna cuenta de por medio. */
+    flex: none;
   }
 
   .sidebar__item {
