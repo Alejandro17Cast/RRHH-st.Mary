@@ -41,6 +41,7 @@ export type Solicitud = {
   observaciones: string | null;
   constancia_recibida: boolean;
   constancia_url: string | null;
+  bloqueada_cancelacion: boolean;
   estado: EstadoSolicitud;
   creado_en: string;
   director_recibido: boolean;
@@ -86,7 +87,7 @@ export async function obtenerMisSolicitudes(colaboradorId: string) {
   const { data, error } = await supabase
     .from("solicitudes")
     .select(
-      "id, tipo, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, hora_inicio, hora_fin, duracion, fecha_regreso, motivo_permiso, motivo_otro, observaciones, constancia_recibida, constancia_url, estado, creado_en, director_recibido, director_recibido_en"
+      "id, tipo, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, hora_inicio, hora_fin, duracion, fecha_regreso, motivo_permiso, motivo_otro, observaciones, constancia_recibida, constancia_url, bloqueada_cancelacion, estado, creado_en, director_recibido, director_recibido_en"
     )
     .eq("colaborador_id", colaboradorId)
     .order("creado_en", { ascending: false });

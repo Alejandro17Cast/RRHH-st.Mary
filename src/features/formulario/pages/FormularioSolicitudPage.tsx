@@ -659,8 +659,12 @@ export function FormularioSolicitudPage() {
                     </td>
                     <td data-label="Acciones" className="formulario__acciones">
                       {/* Un subsidio ya aprobado (lo cargó RRHH) solo lo corrige o cancela RRHH;
-                          uno que el propio colaborador autoregistró y sigue PENDIENTE sí lo puede cancelar. */}
+                          uno que el propio colaborador autoregistró y sigue PENDIENTE sí lo puede cancelar.
+                          Una vacación programada por Dirección (calendario institucional) tampoco se
+                          puede cancelar por cuenta propia -- la base de datos lo rechaza igual, esto
+                          solo evita mostrar un botón que de todas formas va a fallar. */}
                       {(s.tipo !== "SUBSIDIO" || s.estado === "PENDIENTE") &&
+                        !s.bloqueada_cancelacion &&
                         ESTADOS_CANCELABLES.includes(s.estado) && (
                           <button
                             type="button"

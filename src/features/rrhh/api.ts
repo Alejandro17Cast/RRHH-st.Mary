@@ -544,7 +544,7 @@ export async function obtenerTodasLasSolicitudes(): Promise<SolicitudCompleta[]>
     supabase
       .from("solicitudes")
       .select(
-        "id, colaborador_id, tipo, estado, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, hora_inicio, hora_fin, duracion, fecha_regreso, motivo_permiso, motivo_otro, observaciones, constancia_recibida, constancia_url, creado_en, director_recibido, director_recibido_en, colaboradores!solicitudes_colaborador_id_fkey(nombre, cargo, areas(nombre), jefe:jefe_inmediato_id(nombre))"
+        "id, colaborador_id, tipo, estado, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, hora_inicio, hora_fin, duracion, fecha_regreso, motivo_permiso, motivo_otro, observaciones, constancia_recibida, constancia_url, bloqueada_cancelacion, creado_en, director_recibido, director_recibido_en, colaboradores!solicitudes_colaborador_id_fkey(nombre, cargo, areas(nombre), jefe:jefe_inmediato_id(nombre))"
       )
       .order("creado_en", { ascending: false }),
     supabase.from("movimientos_vacaciones").select("solicitud_id").not("solicitud_id", "is", null),
@@ -594,6 +594,7 @@ export async function obtenerTodasLasSolicitudes(): Promise<SolicitudCompleta[]>
       observaciones: s.observaciones,
       constancia_recibida: s.constancia_recibida,
       constancia_url: s.constancia_url,
+      bloqueada_cancelacion: s.bloqueada_cancelacion,
       creado_en: s.creado_en,
       director_recibido: s.director_recibido,
       director_recibido_en: s.director_recibido_en,
