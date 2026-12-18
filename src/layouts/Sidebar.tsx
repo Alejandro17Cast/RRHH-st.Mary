@@ -173,6 +173,31 @@ export function Sidebar() {
     };
   }, [menuMovilAbierto]);
 
+  // Alto real visible, para el panel móvil. En Safari/iOS, `100vh` se basa en
+  // el viewport más grande (como si la barra de direcciones estuviera
+  // oculta) y `100dvh` ha tenido fallas en versiones recientes al combinarse
+  // con `position: fixed` -- el panel queda más alto que el área
+  // efectivamente visible y el pie (nombre + cerrar sesión) termina oculto
+  // detrás de la barra de direcciones. visualViewport.height sí refleja el
+  // alto visible real en todo momento.
+  useEffect(() => {
+    function actualizarAltoVisible() {
+      const alto = window.visualViewport?.height ?? window.innerHeight;
+      document.documentElement.style.setProperty("--alto-visible", `${alto}px`);
+    }
+
+    actualizarAltoVisible();
+    window.visualViewport?.addEventListener("resize", actualizarAltoVisible);
+    window.addEventListener("resize", actualizarAltoVisible);
+    window.addEventListener("orientationchange", actualizarAltoVisible);
+
+    return () => {
+      window.visualViewport?.removeEventListener("resize", actualizarAltoVisible);
+      window.removeEventListener("resize", actualizarAltoVisible);
+      window.removeEventListener("orientationchange", actualizarAltoVisible);
+    };
+  }, []);
+
   const modulosVisibles = MODULOS.filter(
     (modulo) => colaborador && modulo.roles.includes(colaborador.rol)
   );

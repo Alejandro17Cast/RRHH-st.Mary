@@ -255,11 +255,13 @@
   }
 
   /* El panel completo (con todo su texto) se desliza desde la izquierda.
-     Se fija la altura con dvh (no solo top/bottom): en varios navegadores
-     móviles, cuando la barra de direcciones está visible, un elemento fijo
-     puede terminar más alto que el área realmente visible, empujando el pie
-     (nombre + cerrar sesión) fuera de la pantalla. 100dvh sigue el alto
-     visible real; 100vh queda como respaldo para navegadores sin soporte. */
+     Se fija la altura explícitamente (no solo top/bottom): en varios
+     navegadores móviles, cuando la barra de direcciones está visible, un
+     elemento fijo puede terminar más alto que el área realmente visible,
+     empujando el pie (nombre + cerrar sesión) fuera de la pantalla.
+     --alto-visible (JS, visualViewport.height, ver Sidebar.tsx) es lo más
+     confiable; 100dvh y 100vh quedan como respaldo mientras ese JS corre o
+     si el navegador no soporta visualViewport. */
   .sidebar,
   .sidebar--colapsado {
     position: fixed;
@@ -270,6 +272,7 @@
     max-width: 320px;
     height: 100vh;
     height: 100dvh;
+    height: var(--alto-visible, 100dvh);
     margin: 0;
     padding: 1.25rem 1rem;
     padding-top: calc(1.25rem + env(safe-area-inset-top, 0px));
