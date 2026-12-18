@@ -281,6 +281,8 @@
     flex-direction: column;
     align-items: stretch;
     max-height: none;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
     transform: translateX(-100%);
     transition: transform 0.25s ease;
@@ -313,6 +315,7 @@
   .sidebar__top {
     flex-direction: row;
     width: 100%;
+    flex-shrink: 0;
   }
 
   .sidebar__toggle {
@@ -337,24 +340,21 @@
     height: 18px;
   }
 
-  .sidebar__top {
-    flex-shrink: 0;
-  }
-
+  /* Dejó de tener su propio scroll interno: un <nav> con scroll anidado
+     dentro de un panel fixed que también scrollea (o más abajo, dentro de
+     un <body> con overflow:hidden) es justo el patrón que falla en
+     Safari/iOS -- a veces el contenido queda pintado en blanco hasta que
+     se toca, o directamente colapsa a 0 de alto (visto en iPhone 14 y 14
+     Pro Max reales). Ahora el <nav> simplemente ocupa su alto de
+     contenido, y si no cabe todo, es el panel completo (.sidebar, ver
+     arriba) el que hace scroll como una sola pieza -- un único scroll
+     siempre es más confiable que uno anidado dentro de otro.
+     flex-shrink: 0 es a propósito: si no cabe, que sea el panel el que
+     scrollee, no que esta sección se comprima. */
   .sidebar__nav {
     flex-direction: column;
     width: 100%;
-    overflow-y: auto;
-    /* flex-basis explícito en 0 (no "auto"): que ocupe exactamente el
-       espacio que sobra entre el encabezado y el pie, ni más ni menos.
-       Dejarlo en "flex: 1" a secas (flex-basis: auto) hace que algunos
-       navegadores lo calculen a partir del contenido en vez del espacio
-       disponible, y con muchos módulos eso puede colapsar su altura a 0
-       en vez de mostrar scroll interno. min-height:0 es el complemento
-       necesario: sin eso, el flex item no se encoge más allá del alto de
-       su contenido. */
-    flex: 1 1 0;
-    min-height: 0;
+    flex-shrink: 0;
   }
 
   .sidebar__item {
