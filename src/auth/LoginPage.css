@@ -96,6 +96,40 @@
   border-color: var(--stm-yellow);
 }
 
+/* Campo de contraseña: deja espacio a la derecha para el botón de mostrar/ocultar. */
+.login__field--password input {
+  padding-right: 2.75rem;
+}
+
+.login__toggle-contrasena {
+  position: absolute;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.75);
+  cursor: pointer;
+  border-radius: 0.5rem;
+}
+
+.login__toggle-contrasena svg {
+  width: 18px;
+  height: 18px;
+}
+
+.login__toggle-contrasena:hover {
+  color: white;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.login__toggle-contrasena:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 1px;
+}
+
 .login__error {
   margin: 0;
   padding: 0.5rem 0.75rem;
