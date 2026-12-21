@@ -645,9 +645,6 @@ export function EquipoPage() {
       {esDirector && tab === "especiales" && (
         <section className="equipo__seccion">
           <h2 className="equipo__subtitulo">Solicitudes especiales</h2>
-          <p className="equipo__subtexto">
-            RRHH te derivó estas solicitudes de cualquier área del colegio. Tu decisión es definitiva.
-          </p>
 
           {solicitudesEspeciales.length === 0 ? (
             <p className="equipo__vacio">No hay solicitudes especiales pendientes.</p>
