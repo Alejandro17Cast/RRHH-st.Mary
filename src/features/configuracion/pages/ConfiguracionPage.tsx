@@ -30,6 +30,7 @@ import {
   type CategoriaEvaluacion,
   type PeriodoEvaluacion,
 } from "../api";
+import { ModalAviso } from "../../../components/ModalAviso";
 import "./ConfiguracionPage.css";
 
 type Tab = "tipos" | "areas" | "feriados" | "horarios" | "evaluaciones" | "general";
@@ -93,6 +94,7 @@ export function ConfiguracionPage() {
   const [nuevoFeriadoNombre, setNuevoFeriadoNombre] = useState("");
   const [creandoFeriado, setCreandoFeriado] = useState(false);
   const [eliminandoFeriadoId, setEliminandoFeriadoId] = useState<string | null>(null);
+  const [confirmarEliminarFeriado, setConfirmarEliminarFeriado] = useState<Feriado | null>(null);
 
   const [limiteAcumulacion, setLimiteAcumulacion] = useState("");
   const [diasEscalamiento, setDiasEscalamiento] = useState("");
@@ -107,6 +109,7 @@ export function ConfiguracionPage() {
   const [nuevoCierreMotivo, setNuevoCierreMotivo] = useState("");
   const [creandoCierre, setCreandoCierre] = useState(false);
   const [eliminandoCierreId, setEliminandoCierreId] = useState<string | null>(null);
+  const [confirmarEliminarCierre, setConfirmarEliminarCierre] = useState<CierreArea | null>(null);
 
   const [nuevaCategoriaNombre, setNuevaCategoriaNombre] = useState("");
   const [creandoCategoria, setCreandoCategoria] = useState(false);
@@ -302,10 +305,17 @@ export function ConfiguracionPage() {
     }
   }
 
-  async function handleEliminarFeriado(id: string) {
-    setEliminandoFeriadoId(id);
+  function handleEliminarFeriado(feriado: Feriado) {
+    setConfirmarEliminarFeriado(feriado);
+  }
+
+  async function confirmarEliminarFeriadoAhora() {
+    const feriado = confirmarEliminarFeriado;
+    if (!feriado) return;
+    setConfirmarEliminarFeriado(null);
+    setEliminandoFeriadoId(feriado.id);
     try {
-      await eliminarFeriado(id);
+      await eliminarFeriado(feriado.id);
       mostrarExito("Feriado eliminado.");
       await cargarTodo();
     } catch (err) {
@@ -376,10 +386,17 @@ export function ConfiguracionPage() {
     }
   }
 
-  async function handleEliminarCierre(id: string) {
-    setEliminandoCierreId(id);
+  function handleEliminarCierre(cierre: CierreArea) {
+    setConfirmarEliminarCierre(cierre);
+  }
+
+  async function confirmarEliminarCierreAhora() {
+    const cierre = confirmarEliminarCierre;
+    if (!cierre) return;
+    setConfirmarEliminarCierre(null);
+    setEliminandoCierreId(cierre.id);
     try {
-      await eliminarCierreArea(id);
+      await eliminarCierreArea(cierre.id);
       mostrarExito("Cierre de área eliminado.");
       await cargarTodo();
     } catch (err) {
@@ -780,7 +797,7 @@ export function ConfiguracionPage() {
                           type="button"
                           className="configuracion__boton-eliminar"
                           disabled={eliminandoFeriadoId === f.id}
-                          onClick={() => handleEliminarFeriado(f.id)}
+                          onClick={() => handleEliminarFeriado(f)}
                         >
                           {eliminandoFeriadoId === f.id ? "Eliminando…" : "Eliminar"}
                         </button>
@@ -924,7 +941,7 @@ export function ConfiguracionPage() {
                           type="button"
                           className="configuracion__boton-eliminar"
                           disabled={eliminandoCierreId === c.id}
-                          onClick={() => handleEliminarCierre(c.id)}
+                          onClick={() => handleEliminarCierre(c)}
                         >
                           {eliminandoCierreId === c.id ? "Eliminando…" : "Eliminar"}
                         </button>
@@ -1173,6 +1190,34 @@ export function ConfiguracionPage() {
             vacío para desactivar esa alerta específica.
           </p>
         </section>
+      )}
+
+      {confirmarEliminarFeriado && (
+        <ModalAviso
+          variante="confirmacion"
+          titulo="Eliminar feriado"
+          mensaje={`¿Eliminar el feriado "${confirmarEliminarFeriado.nombre}" del ${formatFecha(
+            confirmarEliminarFeriado.fecha
+          )}?`}
+          textoAceptar="Eliminar"
+          peligroso
+          onAceptar={() => void confirmarEliminarFeriadoAhora()}
+          onCancelar={() => setConfirmarEliminarFeriado(null)}
+        />
+      )}
+
+      {confirmarEliminarCierre && (
+        <ModalAviso
+          variante="confirmacion"
+          titulo="Eliminar cierre de área"
+          mensaje={`¿Eliminar el cierre de ${confirmarEliminarCierre.areaNombre} del ${formatFecha(
+            confirmarEliminarCierre.fechaInicio
+          )} al ${formatFecha(confirmarEliminarCierre.fechaFin)}?`}
+          textoAceptar="Eliminar"
+          peligroso
+          onAceptar={() => void confirmarEliminarCierreAhora()}
+          onCancelar={() => setConfirmarEliminarCierre(null)}
+        />
       )}
     </main>
   );

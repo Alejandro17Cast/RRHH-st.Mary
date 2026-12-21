@@ -1,0 +1,94 @@
+.modal-aviso__fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  /* Se ve la sección de fondo (atenuada), no una pantalla sólida. */
+  background: rgba(20, 24, 31, 0.4);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  animation: modal-aviso-fondo 0.15s ease;
+}
+
+@keyframes modal-aviso-fondo {
+  from {
+    opacity: 0;
+  }
+}
+
+.modal-aviso__caja {
+  width: 100%;
+  max-width: 320px;
+  background: var(--card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card-lg);
+  overflow: hidden;
+  animation: modal-aviso-caja 0.18s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes modal-aviso-caja {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(6px);
+  }
+}
+
+.modal-aviso__contenido {
+  padding: 1.5rem 1.25rem 1.25rem;
+  text-align: center;
+}
+
+.modal-aviso__titulo {
+  margin: 0 0 0.4rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--card-text);
+}
+
+.modal-aviso__mensaje {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--card-text);
+}
+
+.modal-aviso__acciones {
+  display: flex;
+  border-top: 1px solid var(--card-border);
+}
+
+.modal-aviso__boton {
+  flex: 1;
+  border: none;
+  background: transparent;
+  padding: 0.85rem 1rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--card-muted);
+  cursor: pointer;
+}
+
+.modal-aviso__boton + .modal-aviso__boton {
+  border-left: 1px solid var(--card-border);
+}
+
+.modal-aviso__boton:hover {
+  background: var(--background);
+}
+
+.modal-aviso__boton--principal {
+  color: var(--stm-navy);
+  font-weight: 700;
+}
+
+.modal-aviso__boton--peligro {
+  color: var(--rose-ink);
+}
+
+.modal-aviso__boton:focus-visible {
+  outline: 2px solid var(--stm-navy);
+  outline-offset: -2px;
+}

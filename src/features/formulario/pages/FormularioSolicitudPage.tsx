@@ -17,6 +17,7 @@ import {
 import { notificarNuevaSolicitud } from "../../../lib/notificaciones";
 import { formatDias, formatFecha } from "../../../utils/format";
 import { imprimirSolicitud } from "../../../utils/imprimirSolicitud";
+import { ModalAviso } from "../../../components/ModalAviso";
 import "./FormularioSolicitudPage.css";
 
 const DURACION_LABEL: Record<DuracionPermiso, string> = {
@@ -93,6 +94,7 @@ export function FormularioSolicitudPage() {
   const [observaciones, setObservaciones] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [errorForm, setErrorForm] = useState("");
+  const [avisoModal, setAvisoModal] = useState<string | null>(null);
   const [confirmacion, setConfirmacion] = useState(false);
 
   const [subiendoConstanciaId, setSubiendoConstanciaId] = useState<string | null>(null);
@@ -309,7 +311,15 @@ export function FormularioSolicitudPage() {
       await cancelarSolicitud(id);
       await cargar(colaboradorId);
     } catch (err) {
-      setError(extraerMensaje(err, "No se pudo cancelar la solicitud."));
+      const mensaje = extraerMensaje(err, "No se pudo cancelar la solicitud.");
+      // El trigger de la base rechaza cancelar una vacación institucional
+      // (programada por Dirección) con este mensaje -- ahí no hay nada que
+      // decidir, es solo un aviso de por qué no se pudo.
+      if (mensaje.includes("programada por Dirección General")) {
+        setAvisoModal(mensaje);
+      } else {
+        setError(mensaje);
+      }
     } finally {
       setCancelandoId(null);
     }
@@ -715,6 +725,15 @@ export function FormularioSolicitudPage() {
           </div>
         )}
       </section>
+
+      {avisoModal && (
+        <ModalAviso
+          variante="aviso"
+          titulo="No se puede cancelar"
+          mensaje={avisoModal}
+          onAceptar={() => setAvisoModal(null)}
+        />
+      )}
     </main>
   );
 }

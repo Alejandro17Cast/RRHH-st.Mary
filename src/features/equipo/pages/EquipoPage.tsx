@@ -25,6 +25,7 @@ import {
   type SolicitudParaDirector,
 } from "../api";
 import { aFechaISO, formatDias, formatFecha } from "../../../utils/format";
+import { ModalAviso } from "../../../components/ModalAviso";
 import "./EquipoPage.css";
 
 const DURACION_LABEL: Record<string, string> = {
@@ -89,6 +90,7 @@ export function EquipoPage() {
   const [ausencias, setAusencias] = useState<AusenciaEquipo[]>([]);
   const [infoArea, setInfoArea] = useState<InfoArea | null>(null);
   const [delegaciones, setDelegaciones] = useState<Delegacion[]>([]);
+  const [confirmarEliminarDelegacion, setConfirmarEliminarDelegacion] = useState<Delegacion | null>(null);
   const [solicitudesEspeciales, setSolicitudesEspeciales] = useState<SolicitudEspecial[]>([]);
   const [todasLasSolicitudes, setTodasLasSolicitudes] = useState<SolicitudParaDirector[]>([]);
   const [loading, setLoading] = useState(true);
@@ -245,9 +247,16 @@ export function EquipoPage() {
     }
   }
 
-  async function handleEliminarDelegacion(id: string) {
+  function handleEliminarDelegacion(delegacion: Delegacion) {
+    setConfirmarEliminarDelegacion(delegacion);
+  }
+
+  async function confirmarEliminarDelegacionAhora() {
+    const delegacion = confirmarEliminarDelegacion;
+    if (!delegacion) return;
+    setConfirmarEliminarDelegacion(null);
     try {
-      await eliminarDelegacion(id);
+      await eliminarDelegacion(delegacion.id);
       await cargarTodo();
     } catch (err) {
       setError(extraerMensaje(err, "No se pudo eliminar la delegación."));
@@ -601,7 +610,7 @@ export function EquipoPage() {
                 <li key={d.id}>
                   {d.delegadoNombre}: {formatFecha(d.fechaInicio)} -{" "}
                   {formatFecha(d.fechaFin)}
-                  <button type="button" onClick={() => handleEliminarDelegacion(d.id)}>
+                  <button type="button" onClick={() => handleEliminarDelegacion(d)}>
                     Eliminar
                   </button>
                 </li>
@@ -744,6 +753,18 @@ export function EquipoPage() {
             </div>
           )}
         </section>
+      )}
+
+      {confirmarEliminarDelegacion && (
+        <ModalAviso
+          variante="confirmacion"
+          titulo="Eliminar delegación"
+          mensaje={`¿Dejar de delegar la aprobación en ${confirmarEliminarDelegacion.delegadoNombre}?`}
+          textoAceptar="Eliminar"
+          peligroso
+          onAceptar={() => void confirmarEliminarDelegacionAhora()}
+          onCancelar={() => setConfirmarEliminarDelegacion(null)}
+        />
       )}
     </main>
   );

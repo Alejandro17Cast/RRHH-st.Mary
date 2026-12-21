@@ -62,6 +62,7 @@ import {
   IconoFlechaIzquierda,
   IconoCerrar,
 } from "../../../components/iconos";
+import { ModalAviso } from "../../../components/ModalAviso";
 import "./RRHHPage.css";
 
 const DURACION_LABEL: Record<string, string> = {
@@ -193,6 +194,7 @@ export function RRHHPage() {
   const [enviandoSubsidio, setEnviandoSubsidio] = useState(false);
   const [cancelandoSubsidioId, setCancelandoSubsidioId] = useState<string | null>(null);
   const [eliminandoSubsidioId, setEliminandoSubsidioId] = useState<string | null>(null);
+  const [confirmarEliminarSubsidio, setConfirmarEliminarSubsidio] = useState<SolicitudCompleta | null>(null);
   const [actualizandoConstanciaId, setActualizandoConstanciaId] = useState<string | null>(null);
 
   // --- Pestaña Colaboradores ---
@@ -523,10 +525,14 @@ export function RRHHPage() {
     }
   }
 
-  async function handleEliminarSubsidio(s: SolicitudCompleta) {
-    if (!window.confirm(`¿Eliminar el subsidio de ${s.colaboradorNombre}? Esta acción borra el registro por completo.`)) {
-      return;
-    }
+  function handleEliminarSubsidio(s: SolicitudCompleta) {
+    setConfirmarEliminarSubsidio(s);
+  }
+
+  async function confirmarEliminarSubsidioAhora() {
+    const s = confirmarEliminarSubsidio;
+    if (!s) return;
+    setConfirmarEliminarSubsidio(null);
     setEliminandoSubsidioId(s.id);
     try {
       await eliminarSolicitudSubsidio(s.id);
@@ -1446,7 +1452,7 @@ export function RRHHPage() {
                             type="button"
                             className="rrhh__boton-eliminar"
                             disabled={eliminandoSubsidioId === s.id}
-                            onClick={() => void handleEliminarSubsidio(s)}
+                            onClick={() => handleEliminarSubsidio(s)}
                           >
                             {eliminandoSubsidioId === s.id ? "Eliminando…" : "Eliminar"}
                           </button>
@@ -2054,6 +2060,18 @@ export function RRHHPage() {
             </div>
           )}
         </section>
+      )}
+
+      {confirmarEliminarSubsidio && (
+        <ModalAviso
+          variante="confirmacion"
+          titulo="Eliminar subsidio"
+          mensaje={`¿Eliminar el subsidio de ${confirmarEliminarSubsidio.colaboradorNombre}? Esta acción borra el registro por completo.`}
+          textoAceptar="Eliminar"
+          peligroso
+          onAceptar={() => void confirmarEliminarSubsidioAhora()}
+          onCancelar={() => setConfirmarEliminarSubsidio(null)}
+        />
       )}
     </main>
   );

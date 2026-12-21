@@ -27,6 +27,7 @@ import {
   IconoCalendario,
   IconoVacio,
 } from "../../../components/iconos";
+import { ModalAviso } from "../../../components/ModalAviso";
 import "./DetalleColaboradorPage.css";
 
 const TIPO_LABEL: Record<string, string> = { VACACIONES: "Vacaciones", PERMISO: "Permiso", SUBSIDIO: "Subsidio" };
@@ -60,6 +61,7 @@ export function DetalleColaboradorPage() {
   const [solicitudes, setSolicitudes] = useState<SolicitudHistorial[]>([]);
   const [cambios, setCambios] = useState<CambioHistorial[]>([]);
   const [notas, setNotas] = useState<NotaInterna[]>([]);
+  const [confirmarEliminarNota, setConfirmarEliminarNota] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [nuevaNota, setNuevaNota] = useState("");
@@ -114,8 +116,14 @@ export function DetalleColaboradorPage() {
     }
   }
 
-  async function handleEliminarNota(notaId: string) {
-    if (!id) return;
+  function handleEliminarNota(notaId: string) {
+    setConfirmarEliminarNota(notaId);
+  }
+
+  async function confirmarEliminarNotaAhora() {
+    const notaId = confirmarEliminarNota;
+    if (!id || !notaId) return;
+    setConfirmarEliminarNota(null);
     try {
       await eliminarNotaInterna(notaId);
       await cargarTodo(id);
@@ -467,6 +475,18 @@ export function DetalleColaboradorPage() {
           </div>
         )}
       </section>
+
+      {confirmarEliminarNota && (
+        <ModalAviso
+          variante="confirmacion"
+          titulo="Eliminar nota"
+          mensaje="¿Eliminar esta nota interna? Esta acción no se puede deshacer."
+          textoAceptar="Eliminar"
+          peligroso
+          onAceptar={() => void confirmarEliminarNotaAhora()}
+          onCancelar={() => setConfirmarEliminarNota(null)}
+        />
+      )}
     </main>
   );
 }
