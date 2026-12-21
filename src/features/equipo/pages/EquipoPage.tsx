@@ -720,10 +720,6 @@ export function EquipoPage() {
       {esDirector && tab === "todas" && (
         <section className="equipo__seccion">
           <h2 className="equipo__subtitulo">Todas las solicitudes</h2>
-          <p className="equipo__subtexto">
-            Vacaciones y permisos de todo el colegio, para que tengas una vista general. Aquí no decides nada —
-            solo puedes marcar que ya te enteraste. Lo que sí decides está en "Solicitudes especiales".
-          </p>
 
           {todasLasSolicitudes.length === 0 ? (
             <p className="equipo__vacio">No hay solicitudes registradas todavía.</p>
