@@ -29,3 +29,20 @@ export function aFechaISO(fecha: Date = new Date()): string {
   const dia = String(fecha.getDate()).padStart(2, "0");
   return `${fecha.getFullYear()}-${mes}-${dia}`;
 }
+
+/**
+ * Fecha "YYYY-MM-DD" de "hoy" según la hora de Nicaragua (America/Managua),
+ * sin importar la zona horaria del dispositivo de quien mira la pantalla.
+ * El resto del sistema (cron jobs, saldo_de_mi_equipo) ya calcula "hoy" así
+ * del lado del servidor; esta es la versión del lado del cliente para no
+ * depender del reloj/zona del navegador (útil para quien viaja o tiene el
+ * dispositivo mal configurado).
+ */
+export function fechaHoyNicaragua(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Managua",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}

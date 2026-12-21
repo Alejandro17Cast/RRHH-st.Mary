@@ -1,6 +1,6 @@
 import { supabase } from "../../lib/supabase";
 import { unoDeRelacion } from "../../utils/supabase-helpers";
-import { leerFecha, aFechaISO } from "../../utils/format";
+import { leerFecha, fechaHoyNicaragua } from "../../utils/format";
 
 export type Movimiento = {
   id: string;
@@ -126,7 +126,11 @@ export function proyectarSaldo(
   fechaFutura: string,
   vacacionesAprobadas: VacacionAprobada[] = []
 ): number {
-  const hoy = new Date();
+  // "Hoy" se fija a la hora de Nicaragua (no al reloj/zona del dispositivo):
+  // el job que descuenta las vacaciones corre en el servidor con ese mismo
+  // criterio, así que la proyección debe usar el mismo "hoy" que él.
+  const hoyIso = fechaHoyNicaragua();
+  const hoy = leerFecha(hoyIso);
   const fin = leerFecha(fechaFutura);
   let meses = (fin.getFullYear() - hoy.getFullYear()) * 12 + (fin.getMonth() - hoy.getMonth());
   if (meses < 0) meses = 0;
@@ -134,13 +138,13 @@ export function proyectarSaldo(
 
   // Una vacación aprobada se descuenta sola (automáticamente) en cuanto pasa
   // su fecha_fin. Para la fecha que se está proyectando, cualquier período
-  // que para entonces ya haya concluido debe restarse -- si no, la
-  // proyección mostraría días que en la práctica ya se van a haber gastado.
-  // Un período que todavía no concluye para esa fecha no se resta: no se
-  // habrá descontado todavía en el sistema real.
-  const hoyIso = aFechaISO(hoy);
+  // que para entonces ya haya concluido (o concluya hoy mismo -- el job
+  // todavía no corre, pero ya no hay nada que lo detenga) debe restarse --
+  // si no, la proyección mostraría días que en la práctica ya se van a haber
+  // gastado. Un período que todavía no concluye para esa fecha no se resta:
+  // no se habrá descontado todavía en el sistema real.
   const diasPorDescontar = vacacionesAprobadas
-    .filter((v) => v.fecha_fin > hoyIso && v.fecha_fin <= fechaFutura)
+    .filter((v) => v.fecha_fin >= hoyIso && v.fecha_fin <= fechaFutura)
     .reduce((total, v) => {
       const dias =
         v.dias_solicitados ??
