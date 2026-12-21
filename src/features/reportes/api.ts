@@ -336,8 +336,13 @@ export async function obtenerDesgloceAnual(
       .in("colaborador_id", colaboradorIds)
       .eq("tipo", "VACACIONES")
       .in("estado", ["APROBADA_AREA", "APROBADA", "DISFRUTADA"])
-      .gte("fecha_inicio", inicioAnio)
-      .lte("fecha_inicio", finAnio),
+      // Se filtra por fecha_fin, no por fecha_inicio: el movimiento DESCANSO
+      // que de verdad mueve el saldo (abajo, en movimientosRes) se registra
+      // en fecha_fin (generar_descanso_vacaciones). Si se filtrara por
+      // fecha_inicio, una solicitud que cruza el 31/12 aparecería en este
+      // listado un año y su descuento se contabilizaría en el otro.
+      .gte("fecha_fin", inicioAnio)
+      .lte("fecha_fin", finAnio),
   ]);
 
   if (colaboradoresRes.error) throw colaboradoresRes.error;
