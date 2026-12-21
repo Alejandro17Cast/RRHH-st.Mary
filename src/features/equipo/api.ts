@@ -1,6 +1,6 @@
 import { supabase } from "../../lib/supabase";
 import { unoDeRelacion } from "../../utils/supabase-helpers";
-import { notificarDecisionSolicitud } from "../../lib/notificaciones";
+import { notificarDecisionSolicitud, type QuienDecide } from "../../lib/notificaciones";
 import { aFechaISO } from "../../utils/format";
 
 export type MiembroEquipo = {
@@ -164,6 +164,33 @@ export async function obtenerSolicitudesPendientesEquipo(): Promise<SolicitudPen
   }));
 }
 
+// Para la mayoría de las solicitudes "de mi equipo", quien decide es el
+// encargado de área -- pero la vacación de un docente-académico la decide
+// Dirección (migración 20261220210000_vacaciones_docentes_academicos_a_director.sql:
+// RLS le da esa misma aprobación de primera instancia solo para ese caso).
+// El correo de notificación debe decir quién fue de verdad, no "encargado
+// de área" por defecto. No hace falta preguntar el rol de quien llama: si
+// la actualización llegó a pasar siendo este un caso de docente-académico
+// y VACACIONES, por RLS solo pudo haber sido Dirección.
+async function determinarQuienDecideArea(solicitudId: string): Promise<QuienDecide> {
+  const { data } = await supabase
+    .from("solicitudes")
+    .select("tipo, colaboradores!solicitudes_colaborador_id_fkey(rol, tipos_personal(nombre))")
+    .eq("id", solicitudId)
+    .maybeSingle();
+
+  const colaborador = unoDeRelacion(
+    data?.colaboradores as
+      | { rol: string; tipos_personal: { nombre: string } | { nombre: string }[] | null }
+      | { rol: string; tipos_personal: { nombre: string } | { nombre: string }[] | null }[]
+      | null
+  );
+  const tipoPersonal = colaborador ? unoDeRelacion(colaborador.tipos_personal) : null;
+
+  const esDocenteAcademico = colaborador?.rol === "PERSONAL" && tipoPersonal?.nombre === "Académico";
+  return data?.tipo === "VACACIONES" && esDocenteAcademico ? "DIRECTOR" : "AREA";
+}
+
 export async function aprobarSolicitudArea(solicitudId: string) {
   if (!solicitudId) {
     throw new Error("Falta el identificador de la solicitud.");
@@ -174,7 +201,8 @@ export async function aprobarSolicitudArea(solicitudId: string) {
     .update({ estado: "APROBADA_AREA" })
     .eq("id", solicitudId);
   if (error) throw error;
-  void notificarDecisionSolicitud(solicitudId, { aprobada: true, quienDecide: "AREA" });
+  const quienDecide = await determinarQuienDecideArea(solicitudId);
+  void notificarDecisionSolicitud(solicitudId, { aprobada: true, quienDecide });
 }
 
 export async function rechazarSolicitudArea(solicitudId: string, motivo: string) {
@@ -192,7 +220,8 @@ export async function rechazarSolicitudArea(solicitudId: string, motivo: string)
     .update({ estado: "RECHAZADA", motivo_rechazo: motivoLimpio })
     .eq("id", solicitudId);
   if (error) throw error;
-  void notificarDecisionSolicitud(solicitudId, { aprobada: false, quienDecide: "AREA", motivoRechazo: motivoLimpio });
+  const quienDecide = await determinarQuienDecideArea(solicitudId);
+  void notificarDecisionSolicitud(solicitudId, { aprobada: false, quienDecide, motivoRechazo: motivoLimpio });
 }
 
 // ---------------------------------------------------------------------------
