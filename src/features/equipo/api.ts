@@ -391,12 +391,16 @@ export async function obtenerTodasLasSolicitudesParaDirector(): Promise<Solicitu
   });
 }
 
-/** "Recibido": un acuse de Dirección, no una decisión -- usa el mismo patrón de RPC que decidirSolicitudEspecial. */
-export async function marcarRecibidoDirector(solicitudId: string) {
+/** "Recibido": un acuse de Dirección, no una decisión -- usa el mismo patrón de RPC que decidirSolicitudEspecial.
+ * `recibido: false` lo desmarca, por si Dirección lo marcó por error. */
+export async function marcarRecibidoDirector(solicitudId: string, recibido = true) {
   if (!solicitudId) {
     throw new Error("Falta el identificador de la solicitud.");
   }
-  const { error } = await supabase.rpc("marcar_recibido_director", { p_solicitud_id: solicitudId });
+  const { error } = await supabase.rpc("marcar_recibido_director", {
+    p_solicitud_id: solicitudId,
+    p_recibido: recibido,
+  });
   if (error) throw error;
 }
 
