@@ -544,6 +544,123 @@ export async function exportarReporteAusentismoAExcel(
   await descargarWorkbook(workbook, `reporte-ausentismo-${desde}-a-${hasta}.xlsx`);
 }
 
+const COLUMNAS_ESTADO_CUENTA: ColumnaReporte[] = [
+  { header: "Mes", key: "mes", width: 18 },
+  { header: "Saldo del mes anterior", key: "saldoAnterior", width: 20, numerica: true, numFmt: "0.0" },
+  { header: "Devengo del mes", key: "devengo", width: 16, numerica: true, numFmt: "0.0" },
+  { header: "Descanso", key: "descanso", width: 14, numerica: true, numFmt: "0.0" },
+  { header: "Permiso", key: "permiso", width: 14, numerica: true, numFmt: "0.0" },
+  { header: "Ajuste", key: "ajuste", width: 14, numerica: true, numFmt: "0.0" },
+  { header: "Saldo de ese mes", key: "saldoFinal", width: 18, numerica: true, numFmt: "0.0" },
+];
+
+// Una hoja por colaborador (mismo patrón que agregarHojaColaborador para el
+// export de Saldos): permite generar el estado de cuenta de un solo
+// colaborador o de varios a la vez (por área o tipo de personal) en un único
+// libro, sin recargar el logo por persona.
+function agregarHojaEstadoCuenta(
+  workbook: ExcelJS.Workbook,
+  nombresUsados: Set<string>,
+  persona: DesgloceSaldoColaborador,
+  desde: string,
+  hasta: string,
+  logoId: number | null
+) {
+  const nombreHoja = nombreHojaUnico(`${persona.codigo} ${persona.nombre}`, nombresUsados);
+  const hoja = workbook.addWorksheet(nombreHoja, { views: [{ state: "frozen", ySplit: FILA_ENCABEZADOS }] });
+
+  hoja.columns = COLUMNAS_ESTADO_CUENTA.map((c) => ({ key: c.key, width: c.width }));
+
+  pintarEncabezadoMarca(hoja, {
+    ultimaColumna: COLUMNAS_ESTADO_CUENTA.length,
+    titulo: `Estado de cuenta de vacaciones — ${persona.nombre}`,
+    subtitulo: `${persona.codigo} · ${persona.areaNombre} · Periodo ${formatearFechaLarga(
+      desde
+    )} — ${formatearFechaLarga(hasta)} · Generado el ${formatearFechaLarga(aFechaISO())}`,
+    logoId,
+  });
+
+  const filaHeaders = hoja.getRow(FILA_ENCABEZADOS);
+  COLUMNAS_ESTADO_CUENTA.forEach((c, i) => {
+    const celda = filaHeaders.getCell(i + 1);
+    celda.value = c.header;
+    celda.font = { bold: true, size: 10, color: { argb: BLANCO } };
+    celda.fill = { type: "pattern", pattern: "solid", fgColor: { argb: AZUL_STM } };
+    celda.alignment = { vertical: "middle", horizontal: "left" };
+    celda.border = BORDE_DELGADO;
+  });
+  filaHeaders.height = 22;
+
+  hoja.autoFilter = {
+    from: { row: FILA_ENCABEZADOS, column: 1 },
+    to: { row: FILA_ENCABEZADOS, column: COLUMNAS_ESTADO_CUENTA.length },
+  };
+
+  persona.meses.forEach((fila, indice) => {
+    const filaExcel = hoja.addRow({
+      mes: `${MESES[fila.mes - 1]} ${fila.anio}`,
+      saldoAnterior: fila.saldoInicial,
+      devengo: fila.devengado,
+      descanso: fila.descansado,
+      permiso: fila.permiso,
+      ajuste: fila.ajuste,
+      saldoFinal: fila.saldoAcumulado,
+    });
+    estilizarFilaDatos(filaExcel, COLUMNAS_ESTADO_CUENTA, indice);
+    if (fila.saldoInicial < 0) {
+      filaExcel.getCell("saldoAnterior").font = { bold: true, size: 9, color: { argb: ROSA_INK } };
+    }
+    if (fila.saldoAcumulado < 0) {
+      filaExcel.getCell("saldoFinal").font = { bold: true, size: 9, color: { argb: ROSA_INK } };
+    }
+  });
+
+  const filaTotal = hoja.addRow({
+    mes: "Total del período",
+    saldoAnterior: persona.saldoInicial,
+    devengo: persona.totalDevengado,
+    descanso: persona.totalDescansado,
+    permiso: persona.totalPermiso,
+    ajuste: persona.totalAjuste,
+    saldoFinal: persona.saldoFinal,
+  });
+  estilizarFilaDatos(filaTotal, COLUMNAS_ESTADO_CUENTA, persona.meses.length);
+  filaTotal.eachCell((celda) => {
+    celda.font = { bold: true, size: 9, color: { argb: "FF14181F" } };
+    celda.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEDEEF2" } };
+  });
+}
+
+/** Exporta el estado de cuenta de uno o varios colaboradores (por ejemplo,
+ * todos los de un área o un tipo de personal) en un solo libro, una hoja por
+ * persona. */
+export async function exportarEstadoCuentaAExcel(
+  personas: DesgloceSaldoColaborador[],
+  desde: string,
+  hasta: string
+) {
+  if (personas.length === 0) return;
+
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "St. Mary School";
+  workbook.created = new Date();
+  workbook.calcProperties = { fullCalcOnLoad: true };
+
+  const logoId = await cargarLogo(workbook);
+  const nombresUsados = new Set<string>();
+
+  for (const persona of personas) {
+    agregarHojaEstadoCuenta(workbook, nombresUsados, persona, desde, hasta, logoId);
+  }
+
+  const nombreArchivo =
+    personas.length === 1
+      ? `estado-cuenta-${slug(personas[0].codigo)}-${desde}-a-${hasta}.xlsx`
+      : `estado-cuenta-${personas.length}-colaboradores-${desde}-a-${hasta}.xlsx`;
+
+  await descargarWorkbook(workbook, nombreArchivo);
+}
+
 export async function exportarReporteAjustesAExcel(filas: FilaReporteAjuste[], desde: string, hasta: string) {
   const columnas: ColumnaReporte[] = [
     { header: "Colaborador", key: "colaborador", width: 28 },

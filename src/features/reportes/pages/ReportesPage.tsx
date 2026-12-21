@@ -15,6 +15,7 @@ import {
   exportarReporteSaldosAExcel,
   exportarReporteAusentismoAExcel,
   exportarReporteAjustesAExcel,
+  exportarEstadoCuentaAExcel,
 } from "../export";
 import {
   obtenerTodosLosColaboradores,
@@ -60,6 +61,7 @@ const MESES = [
 ];
 
 type TipoPeriodo = "MES" | "TRIMESTRE" | "SEMESTRE" | "ANIO" | "PERSONALIZADO";
+type AlcanceCuenta = "COLABORADOR" | "AREA" | "TIPO";
 
 function finDeMes(anio: number, mes: number): string {
   return aFechaISO(new Date(anio, mes, 0));
@@ -275,20 +277,47 @@ async function exportarSaldos() {
   }, [filasSaldos]);
 
   // --- Estado de cuenta por colaborador (dentro de la pestaña Saldos) ---
+  const [alcanceCuenta, setAlcanceCuenta] = useState<AlcanceCuenta>("COLABORADOR");
   const [colaboradorCuentaId, setColaboradorCuentaId] = useState("");
+  const [areaCuentaId, setAreaCuentaId] = useState("");
+  const [tipoCuentaId, setTipoCuentaId] = useState("");
   const [tipoPeriodoCuenta, setTipoPeriodoCuenta] = useState<TipoPeriodo>("MES");
   const [anclajeCuenta, setAnclajeCuenta] = useState(() => aFechaISO().slice(0, 7));
   const [desdeCuenta, setDesdeCuenta] = useState(primerDiaDelMes());
   const [hastaCuenta, setHastaCuenta] = useState(hoyISO());
-  const [desgloseCuenta, setDesgloseCuenta] = useState<DesgloceSaldoColaborador | null>(null);
+  const [desgloseCuenta, setDesgloseCuenta] = useState<DesgloceSaldoColaborador[]>([]);
+  const [rangoCuenta, setRangoCuenta] = useState<{ desde: string; hasta: string } | null>(null);
   const [loadingCuenta, setLoadingCuenta] = useState(false);
   const [errorCuenta, setErrorCuenta] = useState("");
+  const [exportandoCuenta, setExportandoCuenta] = useState(false);
 
   async function generarEstadoCuenta() {
-    if (!colaboradorCuentaId) {
-      setErrorCuenta("Elige un colaborador.");
+    let ids: string[] = [];
+    if (alcanceCuenta === "COLABORADOR") {
+      if (!colaboradorCuentaId) {
+        setErrorCuenta("Elige un colaborador.");
+        return;
+      }
+      ids = [colaboradorCuentaId];
+    } else if (alcanceCuenta === "AREA") {
+      if (!areaCuentaId) {
+        setErrorCuenta("Elige un área.");
+        return;
+      }
+      ids = colaboradores.filter((c) => c.areaId === areaCuentaId).map((c) => c.id);
+    } else {
+      if (!tipoCuentaId) {
+        setErrorCuenta("Elige un tipo de personal.");
+        return;
+      }
+      ids = colaboradores.filter((c) => c.tipoPersonalId === tipoCuentaId).map((c) => c.id);
+    }
+
+    if (ids.length === 0) {
+      setErrorCuenta("No hay colaboradores que coincidan con ese filtro.");
       return;
     }
+
     const { desde, hasta } =
       tipoPeriodoCuenta === "PERSONALIZADO"
         ? { desde: desdeCuenta, hasta: hastaCuenta }
@@ -302,13 +331,26 @@ async function exportarSaldos() {
     setLoadingCuenta(true);
     setErrorCuenta("");
     try {
-      const [resultado] = await obtenerDesgloceSaldo([colaboradorCuentaId], desde, hasta);
-      setDesgloseCuenta(resultado ?? null);
-      if (!resultado) setErrorCuenta("No se encontró ese colaborador.");
+      const resultado = await obtenerDesgloceSaldo(ids, desde, hasta);
+      setDesgloseCuenta(resultado);
+      setRangoCuenta(resultado.length > 0 ? { desde, hasta } : null);
+      if (resultado.length === 0) setErrorCuenta("No se encontraron datos para ese filtro.");
     } catch (err) {
       setErrorCuenta(extraerMensaje(err, "No se pudo generar el estado de cuenta."));
     } finally {
       setLoadingCuenta(false);
+    }
+  }
+
+  async function exportarEstadoCuenta() {
+    if (desgloseCuenta.length === 0 || !rangoCuenta) return;
+    setExportandoCuenta(true);
+    try {
+      await exportarEstadoCuentaAExcel(desgloseCuenta, rangoCuenta.desde, rangoCuenta.hasta);
+    } catch (err) {
+      setErrorCuenta(extraerMensaje(err, "No se pudo generar el Excel."));
+    } finally {
+      setExportandoCuenta(false);
     }
   }
 
@@ -745,24 +787,67 @@ async function exportarSaldos() {
           )}
 
           <div className="reportes__bloque">
-            <h3>Estado de cuenta por colaborador</h3>
+            <h3>Estado de cuenta de vacaciones</h3>
             <p className="reportes__ayuda">
-              Saldo mes a mes de un colaborador en el período elegido: cuánto tenía al cierre del mes anterior,
-              cuánto devengó, cuánto descansó y con cuánto queda.
+              Saldo mes a mes en el período elegido: cuánto tenía al cierre del mes anterior, cuánto devengó,
+              cuánto descansó y con cuánto queda. Puedes verlo para un colaborador, o para todos los de un área o
+              tipo de personal a la vez.
             </p>
 
             <div className="reportes__filtros">
               <label className="reportes__campo">
-                Colaborador
-                <select value={colaboradorCuentaId} onChange={(e) => setColaboradorCuentaId(e.target.value)}>
-                  <option value="">Selecciona…</option>
-                  {colaboradores.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.codigo} · {c.nombre}
-                    </option>
-                  ))}
+                Ver por
+                <select
+                  value={alcanceCuenta}
+                  onChange={(e) => setAlcanceCuenta(e.target.value as AlcanceCuenta)}
+                >
+                  <option value="COLABORADOR">Un colaborador</option>
+                  <option value="AREA">Un área</option>
+                  <option value="TIPO">Un tipo de personal</option>
                 </select>
               </label>
+
+              {alcanceCuenta === "COLABORADOR" && (
+                <label className="reportes__campo">
+                  Colaborador
+                  <select value={colaboradorCuentaId} onChange={(e) => setColaboradorCuentaId(e.target.value)}>
+                    <option value="">Selecciona…</option>
+                    {colaboradores.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.codigo} · {c.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+
+              {alcanceCuenta === "AREA" && (
+                <label className="reportes__campo">
+                  Área
+                  <select value={areaCuentaId} onChange={(e) => setAreaCuentaId(e.target.value)}>
+                    <option value="">Selecciona…</option>
+                    {opciones.areas.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+
+              {alcanceCuenta === "TIPO" && (
+                <label className="reportes__campo">
+                  Tipo de personal
+                  <select value={tipoCuentaId} onChange={(e) => setTipoCuentaId(e.target.value)}>
+                    <option value="">Selecciona…</option>
+                    {opciones.tipos.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
 
               <label className="reportes__campo">
                 Período
@@ -812,61 +897,115 @@ async function exportarSaldos() {
               </p>
             )}
 
-            {desgloseCuenta && !loadingCuenta && (
+            {desgloseCuenta.length > 0 && !loadingCuenta && (
               <>
-                <p className="reportes__ayuda">
-                  <strong>
-                    {desgloseCuenta.nombre} ({desgloseCuenta.codigo})
-                  </strong>{" "}
-                  · {desgloseCuenta.areaNombre}
-                </p>
-                <div className="reportes__tabla-wrap">
-                  <table className="reportes__tabla">
-                    <thead>
-                      <tr>
-                        <th>Mes</th>
-                        <th>Saldo del mes anterior</th>
-                        <th>Devengo del mes</th>
-                        <th>Descanso</th>
-                        <th>Permiso</th>
-                        <th>Ajuste</th>
-                        <th>Saldo de ese mes</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {desgloseCuenta.meses.map((fila) => (
-                        <tr key={`${fila.anio}-${fila.mes}`}>
-                          <td>
-                            {MESES[fila.mes - 1]} {fila.anio}
+                <div className="reportes__tabla-header">
+                  <h3>
+                    {desgloseCuenta.length === 1
+                      ? `${desgloseCuenta[0].nombre} (${desgloseCuenta[0].codigo}) · ${desgloseCuenta[0].areaNombre}`
+                      : `${desgloseCuenta.length} colaboradores`}
+                  </h3>
+                  <button
+                    type="button"
+                    className="reportes__boton-exportar"
+                    onClick={exportarEstadoCuenta}
+                    disabled={exportandoCuenta}
+                  >
+                    {exportandoCuenta ? "Generando…" : "Exportar a Excel"}
+                  </button>
+                </div>
+
+                {desgloseCuenta.length === 1 ? (
+                  <div className="reportes__tabla-wrap">
+                    <table className="reportes__tabla">
+                      <thead>
+                        <tr>
+                          <th>Mes</th>
+                          <th>Saldo del mes anterior</th>
+                          <th>Devengo del mes</th>
+                          <th>Descanso</th>
+                          <th>Permiso</th>
+                          <th>Ajuste</th>
+                          <th>Saldo de ese mes</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {desgloseCuenta[0].meses.map((fila) => (
+                          <tr key={`${fila.anio}-${fila.mes}`}>
+                            <td>
+                              {MESES[fila.mes - 1]} {fila.anio}
+                            </td>
+                            <td className={fila.saldoInicial < 0 ? "reportes__saldo-negativo" : ""}>
+                              {formatDias(fila.saldoInicial)}
+                            </td>
+                            <td>{formatDias(fila.devengado)}</td>
+                            <td>{formatDias(fila.descansado)}</td>
+                            <td>{formatDias(fila.permiso)}</td>
+                            <td>{formatDias(fila.ajuste)}</td>
+                            <td className={fila.saldoAcumulado < 0 ? "reportes__saldo-negativo" : ""}>
+                              {formatDias(fila.saldoAcumulado)}
+                            </td>
+                          </tr>
+                        ))}
+                        <tr className="reportes__fila-total">
+                          <td>Total del período</td>
+                          <td className={desgloseCuenta[0].saldoInicial < 0 ? "reportes__saldo-negativo" : ""}>
+                            {formatDias(desgloseCuenta[0].saldoInicial)}
                           </td>
-                          <td className={fila.saldoInicial < 0 ? "reportes__saldo-negativo" : ""}>
-                            {formatDias(fila.saldoInicial)}
-                          </td>
-                          <td>{formatDias(fila.devengado)}</td>
-                          <td>{formatDias(fila.descansado)}</td>
-                          <td>{formatDias(fila.permiso)}</td>
-                          <td>{formatDias(fila.ajuste)}</td>
-                          <td className={fila.saldoAcumulado < 0 ? "reportes__saldo-negativo" : ""}>
-                            {formatDias(fila.saldoAcumulado)}
+                          <td>{formatDias(desgloseCuenta[0].totalDevengado)}</td>
+                          <td>{formatDias(desgloseCuenta[0].totalDescansado)}</td>
+                          <td>{formatDias(desgloseCuenta[0].totalPermiso)}</td>
+                          <td>{formatDias(desgloseCuenta[0].totalAjuste)}</td>
+                          <td className={desgloseCuenta[0].saldoFinal < 0 ? "reportes__saldo-negativo" : ""}>
+                            {formatDias(desgloseCuenta[0].saldoFinal)}
                           </td>
                         </tr>
-                      ))}
-                      <tr className="reportes__fila-total">
-                        <td>Total del período</td>
-                        <td className={desgloseCuenta.saldoInicial < 0 ? "reportes__saldo-negativo" : ""}>
-                          {formatDias(desgloseCuenta.saldoInicial)}
-                        </td>
-                        <td>{formatDias(desgloseCuenta.totalDevengado)}</td>
-                        <td>{formatDias(desgloseCuenta.totalDescansado)}</td>
-                        <td>{formatDias(desgloseCuenta.totalPermiso)}</td>
-                        <td>{formatDias(desgloseCuenta.totalAjuste)}</td>
-                        <td className={desgloseCuenta.saldoFinal < 0 ? "reportes__saldo-negativo" : ""}>
-                          {formatDias(desgloseCuenta.saldoFinal)}
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <>
+                    <p className="reportes__ayuda">
+                      El detalle mes a mes de cada colaborador solo se ve en el Excel — una hoja por persona.
+                    </p>
+                    <div className="reportes__tabla-wrap">
+                      <table className="reportes__tabla">
+                        <thead>
+                          <tr>
+                            <th>Código</th>
+                            <th>Nombre</th>
+                            <th>Área</th>
+                            <th>Saldo inicial</th>
+                            <th>Devengo</th>
+                            <th>Descanso</th>
+                            <th>Permiso</th>
+                            <th>Ajuste</th>
+                            <th>Saldo final</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {desgloseCuenta.map((p) => (
+                            <tr key={p.colaboradorId}>
+                              <td>{p.codigo}</td>
+                              <td>{p.nombre}</td>
+                              <td>{p.areaNombre}</td>
+                              <td className={p.saldoInicial < 0 ? "reportes__saldo-negativo" : ""}>
+                                {formatDias(p.saldoInicial)}
+                              </td>
+                              <td>{formatDias(p.totalDevengado)}</td>
+                              <td>{formatDias(p.totalDescansado)}</td>
+                              <td>{formatDias(p.totalPermiso)}</td>
+                              <td>{formatDias(p.totalAjuste)}</td>
+                              <td className={p.saldoFinal < 0 ? "reportes__saldo-negativo" : ""}>
+                                {formatDias(p.saldoFinal)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
               </>
             )}
           </div>
