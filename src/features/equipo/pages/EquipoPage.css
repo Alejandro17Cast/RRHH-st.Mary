@@ -157,6 +157,47 @@
   background: var(--e-bg);
 }
 
+/* Ya revisada por Dirección: se atenúa, igual que una fila inactiva en
+   otras tablas del sistema, para que lo pendiente de revisar salte a la
+   vista primero. */
+.equipo__fila-recibida {
+  opacity: 0.6;
+}
+
+.equipo__fila-recibida:hover {
+  opacity: 1;
+}
+
+.equipo__recibido-celda {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+/* ==========================================================================
+   Filtros (tabla "Todas las solicitudes")
+   ========================================================================== */
+
+.equipo__filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+}
+
+.equipo__boton-limpiar-filtros {
+  align-self: flex-end;
+  padding-bottom: 0.6rem;
+}
+
+.equipo__resultados-contador {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--e-muted);
+}
+
 .equipo__saldo--negativo {
   color: var(--e-rose-ink);
   font-weight: 700;
@@ -189,6 +230,12 @@
 .equipo__badge--cancelada { background: var(--grey-soft); color: var(--grey-ink); }
 .equipo__badge--disfrutada { background: var(--cyan-soft); color: var(--cyan-ink); }
 .equipo__badge--especial { background: color-mix(in srgb, var(--e-navy) 14%, white); color: var(--e-navy); }
+
+/* Tipo (vacaciones/permiso): un tono neutro aparte del vocabulario de color
+   de Estado, para que dos badges en la misma fila no se confundan como si
+   dijeran lo mismo. */
+.equipo__badge--tipo-vacaciones { background: color-mix(in srgb, var(--e-navy) 10%, white); color: var(--e-navy); }
+.equipo__badge--tipo-permiso { background: var(--grey-soft); color: var(--grey-ink); }
 
 .equipo__boton-enlace {
   border: none;
@@ -235,10 +282,23 @@
   gap: 0.3rem;
 }
 
+.equipo__solicitud-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
 .equipo__solicitud-nombre {
   margin: 0;
   font-weight: 700;
   font-size: 0.92rem;
+}
+
+.equipo__solicitud-meta {
+  margin: 0.1rem 0 0;
+  font-size: 0.75rem;
+  color: var(--e-muted);
 }
 
 .equipo__area-pill {

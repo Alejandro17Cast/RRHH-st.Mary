@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useSession } from "../../../auth/AuthProvider";
 import {
   obtenerMiEquipo,
@@ -93,6 +93,10 @@ export function EquipoPage() {
   const [confirmarEliminarDelegacion, setConfirmarEliminarDelegacion] = useState<Delegacion | null>(null);
   const [solicitudesEspeciales, setSolicitudesEspeciales] = useState<SolicitudEspecial[]>([]);
   const [todasLasSolicitudes, setTodasLasSolicitudes] = useState<SolicitudParaDirector[]>([]);
+  const [filtroTipoTodas, setFiltroTipoTodas] = useState<"" | "VACACIONES" | "PERMISO">("");
+  const [filtroEstadoTodas, setFiltroEstadoTodas] = useState("");
+  const [filtroAreaTodas, setFiltroAreaTodas] = useState("");
+  const [filtroRecibidoTodas, setFiltroRecibidoTodas] = useState<"" | "SI" | "NO">("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [procesando, setProcesando] = useState<string | null>(null);
@@ -144,6 +148,24 @@ export function EquipoPage() {
       setTab("equipo");
     }
   }, [esRRHH, esDirector, tab]);
+
+  const areasTodas = useMemo(() => {
+    const nombres = new Set(todasLasSolicitudes.map((s) => s.areaNombre));
+    return Array.from(nombres).sort((a, b) => a.localeCompare(b));
+  }, [todasLasSolicitudes]);
+
+  const solicitudesFiltradas = useMemo(() => {
+    return todasLasSolicitudes.filter((s) => {
+      if (filtroTipoTodas && s.tipo !== filtroTipoTodas) return false;
+      if (filtroEstadoTodas && s.estado !== filtroEstadoTodas) return false;
+      if (filtroAreaTodas && s.areaNombre !== filtroAreaTodas) return false;
+      if (filtroRecibidoTodas === "SI" && !s.directorRecibido) return false;
+      if (filtroRecibidoTodas === "NO" && s.directorRecibido) return false;
+      return true;
+    });
+  }, [todasLasSolicitudes, filtroTipoTodas, filtroEstadoTodas, filtroAreaTodas, filtroRecibidoTodas]);
+
+  const hayFiltrosTodas = Boolean(filtroTipoTodas || filtroEstadoTodas || filtroAreaTodas || filtroRecibidoTodas);
 
   async function handleAprobar(id: string) {
     setProcesando(id);
@@ -207,13 +229,13 @@ export function EquipoPage() {
     }
   }
 
-  async function handleRecibido(id: string) {
+  async function handleRecibido(id: string, recibido: boolean) {
     setProcesando(id);
     try {
-      await marcarRecibidoDirector(id);
+      await marcarRecibidoDirector(id, recibido);
       await cargarTodo();
     } catch (err) {
-      setError(extraerMensaje(err, "No se pudo marcar como recibido."));
+      setError(extraerMensaje(err, recibido ? "No se pudo marcar como recibido." : "No se pudo desmarcar."));
     } finally {
       setProcesando(null);
     }
@@ -634,17 +656,21 @@ export function EquipoPage() {
               {solicitudesEspeciales.map((s) => (
                 <div key={s.id} className="equipo__solicitud">
                   <div className="equipo__solicitud-info">
-                    <p className="equipo__solicitud-nombre">
-                      {s.colaboradorNombre} <span className="equipo__area-pill">{s.areaNombre}</span>
-                    </p>
+                    <div className="equipo__solicitud-cabecera">
+                      <p className="equipo__solicitud-nombre">
+                        {s.colaboradorNombre} <span className="equipo__area-pill">{s.areaNombre}</span>
+                      </p>
+                      <span className={`equipo__badge equipo__badge--tipo-${s.tipo.toLowerCase()}`}>
+                        {s.tipo === "VACACIONES" ? "Vacaciones" : "Permiso"}
+                      </span>
+                    </div>
                     <p className="equipo__solicitud-detalle">
                       {s.tipo === "VACACIONES"
-                        ? `Vacaciones: ${formatFecha(s.fechaInicio!)} al ${formatFecha(s.fechaFin!)} (${formatDias(s.diasSolicitados ?? 0)} días)`
-                        : `Permiso: ${formatFecha(s.fechaPermiso!)} · ${
-                            DURACION_LABEL[s.duracion ?? ""] ?? s.duracion
-                          }`}
+                        ? `${formatFecha(s.fechaInicio!)} al ${formatFecha(s.fechaFin!)} · ${formatDias(s.diasSolicitados ?? 0)} días`
+                        : `${formatFecha(s.fechaPermiso!)} · ${DURACION_LABEL[s.duracion ?? ""] ?? s.duracion}`}
                     </p>
                     {s.observaciones && <p className="equipo__solicitud-obs">{s.observaciones}</p>}
+                    <p className="equipo__solicitud-meta">Solicitada el {formatFecha(s.creadoEn)}</p>
                   </div>
 
                   <div className="equipo__solicitud-acciones">
@@ -702,55 +728,153 @@ export function EquipoPage() {
           {todasLasSolicitudes.length === 0 ? (
             <p className="equipo__vacio">No hay solicitudes registradas todavía.</p>
           ) : (
-            <div className="equipo__tabla-wrap">
-              <table className="equipo__tabla">
-                <thead>
-                  <tr>
-                    <th>Colaborador</th>
-                    <th>Detalle</th>
-                    <th>Estado</th>
-                    <th>Dirección</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {todasLasSolicitudes.map((s) => (
-                    <tr key={s.id}>
-                      <td data-label="Colaborador">
-                        {s.colaboradorNombre} <span className="equipo__area-pill">{s.areaNombre}</span>
-                      </td>
-                      <td data-label="Detalle">
-                        {s.tipo === "VACACIONES"
-                          ? `Vacaciones: ${formatFecha(s.fechaInicio!)} al ${formatFecha(s.fechaFin!)} (${formatDias(s.diasSolicitados ?? 0)} días)`
-                          : `Permiso: ${formatFecha(s.fechaPermiso!)} · ${
-                              DURACION_LABEL[s.duracion ?? ""] ?? s.duracion
-                            }`}
-                      </td>
-                      <td data-label="Estado">
-                        <span className={`equipo__badge equipo__badge--${s.estado.toLowerCase()}`}>
-                          {ESTADO_LABEL[s.estado] ?? s.estado}
-                        </span>
-                      </td>
-                      <td data-label="Dirección">
-                        {s.directorRecibido ? (
-                          <span className="equipo__badge equipo__badge--completa" title={s.directorRecibidoEn ?? undefined}>
-                            Recibido
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            className="equipo__boton-enlace"
-                            disabled={procesando === s.id}
-                            onClick={() => handleRecibido(s.id)}
-                          >
-                            Marcar recibido
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <>
+              <div className="equipo__filtros">
+                <label className="equipo__campo">
+                  Tipo
+                  <select
+                    value={filtroTipoTodas}
+                    onChange={(e) => setFiltroTipoTodas(e.target.value as typeof filtroTipoTodas)}
+                  >
+                    <option value="">Todos</option>
+                    <option value="VACACIONES">Vacaciones</option>
+                    <option value="PERMISO">Permiso</option>
+                  </select>
+                </label>
+
+                <label className="equipo__campo">
+                  Estado
+                  <select value={filtroEstadoTodas} onChange={(e) => setFiltroEstadoTodas(e.target.value)}>
+                    <option value="">Todos</option>
+                    {Object.entries(ESTADO_LABEL).map(([valor, etiqueta]) => (
+                      <option key={valor} value={valor}>
+                        {etiqueta}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="equipo__campo">
+                  Área
+                  <select value={filtroAreaTodas} onChange={(e) => setFiltroAreaTodas(e.target.value)}>
+                    <option value="">Todas</option>
+                    {areasTodas.map((a) => (
+                      <option key={a} value={a}>
+                        {a}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="equipo__campo">
+                  Dirección
+                  <select
+                    value={filtroRecibidoTodas}
+                    onChange={(e) => setFiltroRecibidoTodas(e.target.value as typeof filtroRecibidoTodas)}
+                  >
+                    <option value="">Todas</option>
+                    <option value="NO">Sin revisar</option>
+                    <option value="SI">Recibidas</option>
+                  </select>
+                </label>
+
+                {hayFiltrosTodas && (
+                  <button
+                    type="button"
+                    className="equipo__boton-enlace equipo__boton-limpiar-filtros"
+                    onClick={() => {
+                      setFiltroTipoTodas("");
+                      setFiltroEstadoTodas("");
+                      setFiltroAreaTodas("");
+                      setFiltroRecibidoTodas("");
+                    }}
+                  >
+                    Limpiar filtros
+                  </button>
+                )}
+              </div>
+
+              <p className="equipo__resultados-contador">
+                {solicitudesFiltradas.length === todasLasSolicitudes.length
+                  ? `${todasLasSolicitudes.length} solicitudes`
+                  : `${solicitudesFiltradas.length} de ${todasLasSolicitudes.length} solicitudes`}
+              </p>
+
+              {solicitudesFiltradas.length === 0 ? (
+                <p className="equipo__vacio">Ninguna solicitud coincide con los filtros.</p>
+              ) : (
+                <div className="equipo__tabla-wrap">
+                  <table className="equipo__tabla">
+                    <thead>
+                      <tr>
+                        <th>Colaborador</th>
+                        <th>Tipo</th>
+                        <th>Detalle</th>
+                        <th>Estado</th>
+                        <th>Solicitada</th>
+                        <th>Dirección</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {solicitudesFiltradas.map((s) => (
+                        <tr key={s.id} className={s.directorRecibido ? "equipo__fila-recibida" : ""}>
+                          <td data-label="Colaborador">
+                            {s.colaboradorNombre} <span className="equipo__area-pill">{s.areaNombre}</span>
+                          </td>
+                          <td data-label="Tipo">
+                            <span className={`equipo__badge equipo__badge--tipo-${s.tipo.toLowerCase()}`}>
+                              {s.tipo === "VACACIONES" ? "Vacaciones" : "Permiso"}
+                            </span>
+                          </td>
+                          <td data-label="Detalle">
+                            {s.tipo === "VACACIONES"
+                              ? `${formatFecha(s.fechaInicio!)} al ${formatFecha(s.fechaFin!)} · ${formatDias(s.diasSolicitados ?? 0)} días`
+                              : `${formatFecha(s.fechaPermiso!)} · ${DURACION_LABEL[s.duracion ?? ""] ?? s.duracion}`}
+                          </td>
+                          <td data-label="Estado">
+                            <span className={`equipo__badge equipo__badge--${s.estado.toLowerCase()}`}>
+                              {ESTADO_LABEL[s.estado] ?? s.estado}
+                            </span>
+                          </td>
+                          <td data-label="Solicitada">{formatFecha(s.creadoEn)}</td>
+                          <td data-label="Dirección">
+                            <div className="equipo__recibido-celda">
+                              {s.directorRecibido ? (
+                                <>
+                                  <span
+                                    className="equipo__badge equipo__badge--completa"
+                                    title={s.directorRecibidoEn ? `El ${formatFecha(s.directorRecibidoEn)}` : undefined}
+                                  >
+                                    Recibido
+                                  </span>
+                                  <button
+                                    type="button"
+                                    className="equipo__boton-enlace"
+                                    disabled={procesando === s.id}
+                                    onClick={() => handleRecibido(s.id, false)}
+                                  >
+                                    Deshacer
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="equipo__boton-enlace"
+                                  disabled={procesando === s.id}
+                                  onClick={() => handleRecibido(s.id, true)}
+                                >
+                                  Marcar recibido
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
           )}
         </section>
       )}
