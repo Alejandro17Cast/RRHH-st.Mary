@@ -278,14 +278,18 @@ export async function obtenerReporteAjustes(filtros: FiltrosReporteAjustes): Pro
 
 // -----------------------------------------------------------------------
 // Desglose anual por colaborador (hojas individuales del Excel de saldos)
-// Reconstruye devengo/descanso/ajuste mes a mes desde `movimientos_vacaciones`.
-// Asume que `anio` es el año en curso: el saldo inicial se calcula restando
-// los movimientos del año al saldo actual — solo es exacto si no hay
-// movimientos fechados después de "hoy" (caso normal de uso).
+// Reconstruye devengo/descanso/ajuste mes a mes desde `movimientos_vacaciones`
+// para cualquier rango de fechas (puede cruzar años). El saldo al inicio del
+// rango se calcula restando del saldo actual los movimientos del propio
+// rango -- solo es exacto si no hay movimientos fechados después de "hoy"
+// dentro de ese rango (no se puede reportar un período que todavía no ha
+// ocurrido).
 // -----------------------------------------------------------------------
 
 export type FilaDesgloceMes = {
+  anio: number;
   mes: number;
+  saldoInicial: number;
   devengado: number;
   descansado: number;
   permiso: number;
@@ -293,7 +297,7 @@ export type FilaDesgloceMes = {
   saldoAcumulado: number;
 };
 
-export type DesgloceAnualColaborador = {
+export type DesgloceSaldoColaborador = {
   colaboradorId: string;
   codigo: string;
   nombre: string;
@@ -305,17 +309,32 @@ export type DesgloceAnualColaborador = {
   totalPermiso: number;
   totalAjuste: number;
   saldoFinal: number;
-  vacacionesDelAnio: { fechaInicio: string; fechaFin: string; dias: number }[];
+  vacacionesDelRango: { fechaInicio: string; fechaFin: string; dias: number }[];
 };
 
-export async function obtenerDesgloceAnual(
-  anio: number,
-  colaboradorIds: string[]
-): Promise<DesgloceAnualColaborador[]> {
-  if (colaboradorIds.length === 0) return [];
+function mesesEnRango(fechaDesde: string, fechaHasta: string): { anio: number; mes: number }[] {
+  const [anioIni, mesIni] = fechaDesde.split("-").map(Number);
+  const [anioFin, mesFin] = fechaHasta.split("-").map(Number);
+  const meses: { anio: number; mes: number }[] = [];
+  let anio = anioIni;
+  let mes = mesIni;
+  while (anio < anioFin || (anio === anioFin && mes <= mesFin)) {
+    meses.push({ anio, mes });
+    mes += 1;
+    if (mes > 12) {
+      mes = 1;
+      anio += 1;
+    }
+  }
+  return meses;
+}
 
-  const inicioAnio = `${anio}-01-01`;
-  const finAnio = `${anio}-12-31`;
+export async function obtenerDesgloceSaldo(
+  colaboradorIds: string[],
+  fechaDesde: string,
+  fechaHasta: string
+): Promise<DesgloceSaldoColaborador[]> {
+  if (colaboradorIds.length === 0) return [];
 
   const [colaboradoresRes, movimientosRes, saldosRes, vacacionesRes] = await Promise.all([
     supabase
@@ -327,8 +346,8 @@ export async function obtenerDesgloceAnual(
       .from("movimientos_vacaciones")
       .select("colaborador_id, tipo, cantidad, fecha")
       .in("colaborador_id", colaboradorIds)
-      .gte("fecha", inicioAnio)
-      .lte("fecha", finAnio),
+      .gte("fecha", fechaDesde)
+      .lte("fecha", fechaHasta),
     supabase.from("saldo_vacaciones").select("colaborador_id, saldo_actual").in("colaborador_id", colaboradorIds),
     supabase
       .from("solicitudes")
@@ -339,10 +358,10 @@ export async function obtenerDesgloceAnual(
       // Se filtra por fecha_fin, no por fecha_inicio: el movimiento DESCANSO
       // que de verdad mueve el saldo (abajo, en movimientosRes) se registra
       // en fecha_fin (generar_descanso_vacaciones). Si se filtrara por
-      // fecha_inicio, una solicitud que cruza el 31/12 aparecería en este
-      // listado un año y su descuento se contabilizaría en el otro.
-      .gte("fecha_fin", inicioAnio)
-      .lte("fecha_fin", finAnio),
+      // fecha_inicio, una solicitud que cruza el límite del rango aparecería
+      // en este listado de un lado y su descuento se contabilizaría del otro.
+      .gte("fecha_fin", fechaDesde)
+      .lte("fecha_fin", fechaHasta),
   ]);
 
   if (colaboradoresRes.error) throw colaboradoresRes.error;
@@ -352,10 +371,11 @@ export async function obtenerDesgloceAnual(
 
   const saldoPorId = new Map((saldosRes.data ?? []).map((s) => [s.colaborador_id, s.saldo_actual]));
 
-  const movimientosPorColaborador = new Map<string, { tipo: string; cantidad: number; mes: number }[]>();
+  const movimientosPorColaborador = new Map<string, { tipo: string; cantidad: number; anio: number; mes: number }[]>();
   for (const m of movimientosRes.data ?? []) {
+    const fecha = new Date(`${m.fecha}T00:00:00`);
     const lista = movimientosPorColaborador.get(m.colaborador_id) ?? [];
-    lista.push({ tipo: m.tipo, cantidad: m.cantidad, mes: new Date(`${m.fecha}T00:00:00`).getMonth() + 1 });
+    lista.push({ tipo: m.tipo, cantidad: m.cantidad, anio: fecha.getFullYear(), mes: fecha.getMonth() + 1 });
     movimientosPorColaborador.set(m.colaborador_id, lista);
   }
 
@@ -366,19 +386,26 @@ export async function obtenerDesgloceAnual(
     vacacionesPorColaborador.set(v.colaborador_id, lista);
   }
 
+  const mesesBase = mesesEnRango(fechaDesde, fechaHasta);
+
   return (colaboradoresRes.data ?? []).map((c) => {
     const movimientos = movimientosPorColaborador.get(c.id) ?? [];
-    const meses: FilaDesgloceMes[] = Array.from({ length: 12 }, (_, i) => ({
-      mes: i + 1,
+    const meses: FilaDesgloceMes[] = mesesBase.map(({ anio, mes }) => ({
+      anio,
+      mes,
+      saldoInicial: 0,
       devengado: 0,
       descansado: 0,
       permiso: 0,
       ajuste: 0,
       saldoAcumulado: 0,
     }));
+    const indicePorClave = new Map(meses.map((f, i) => [`${f.anio}-${f.mes}`, i]));
 
     for (const m of movimientos) {
-      const fila = meses[m.mes - 1];
+      const indice = indicePorClave.get(`${m.anio}-${m.mes}`);
+      if (indice === undefined) continue;
+      const fila = meses[indice];
       if (m.tipo === "DEVENGO") fila.devengado += m.cantidad;
       else if (m.tipo === "DESCANSO") fila.descansado += m.cantidad;
       else if (m.tipo === "PERMISO") fila.permiso += m.cantidad;
@@ -397,6 +424,7 @@ export async function obtenerDesgloceAnual(
 
     let acumulado = saldoInicial;
     for (const fila of meses) {
+      fila.saldoInicial = Math.round(acumulado * 100) / 100;
       acumulado = acumulado + fila.devengado + fila.descansado + fila.permiso + fila.ajuste;
       fila.devengado = Math.round(fila.devengado * 100) / 100;
       fila.descansado = Math.round(fila.descansado * 100) / 100;
@@ -419,7 +447,7 @@ export async function obtenerDesgloceAnual(
       totalPermiso: Math.round(totalPermiso * 100) / 100,
       totalAjuste: Math.round(totalAjuste * 100) / 100,
       saldoFinal: Math.round(saldoActual * 100) / 100,
-      vacacionesDelAnio: (vacacionesPorColaborador.get(c.id) ?? []).sort((a, b) =>
+      vacacionesDelRango: (vacacionesPorColaborador.get(c.id) ?? []).sort((a, b) =>
         a.fechaInicio.localeCompare(b.fechaInicio)
       ),
     };

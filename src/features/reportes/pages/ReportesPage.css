@@ -451,6 +451,12 @@
   font-weight: 700;
 }
 
+.reportes__fila-total td {
+  font-weight: 700;
+  border-top: 2px solid var(--rp-border);
+  background: var(--rp-bg);
+}
+
 /* ==========================================================================
    Badges de estado
    ========================================================================== */

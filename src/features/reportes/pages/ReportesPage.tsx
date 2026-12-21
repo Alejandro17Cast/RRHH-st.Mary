@@ -4,13 +4,16 @@ import {
   obtenerReporteSolicitudes,
   obtenerReporteAusentismo,
   obtenerReporteAjustes,
+  obtenerDesgloceSaldo,
   type FilaReporteSolicitud,
   type FilaReporteAusentismo,
   type FilaReporteAjuste,
+  type DesgloceSaldoColaborador,
 } from "../api";
 import {
   exportarReporteSolicitudesAExcel,
   exportarReporteSaldosAExcel,
+  exportarReporteAusentismoAExcel,
   exportarReporteAjustesAExcel,
 } from "../export";
 import {
@@ -40,6 +43,53 @@ const ESTADO_LABEL: Record<string, string> = {
   CANCELADA: "Cancelada",
   DISFRUTADA: "Disfrutada",
 };
+
+const MESES = [
+  "Enero",
+  "Febrero",
+  "Marzo",
+  "Abril",
+  "Mayo",
+  "Junio",
+  "Julio",
+  "Agosto",
+  "Septiembre",
+  "Octubre",
+  "Noviembre",
+  "Diciembre",
+];
+
+type TipoPeriodo = "MES" | "TRIMESTRE" | "SEMESTRE" | "ANIO" | "PERSONALIZADO";
+
+function finDeMes(anio: number, mes: number): string {
+  return aFechaISO(new Date(anio, mes, 0));
+}
+
+function inicioDeMes(anio: number, mes: number): string {
+  return aFechaISO(new Date(anio, mes - 1, 1));
+}
+
+/** A partir de un "mes de referencia" (anclaje, formato "YYYY-MM"), calcula el
+ * rango desde/hasta del período elegido: el mes de referencia mismo, o el
+ * trimestre/semestre/año en el que cae. */
+function rangoDesdeAnclaje(tipo: Exclude<TipoPeriodo, "PERSONALIZADO">, anclaje: string): { desde: string; hasta: string } {
+  const [anioStr, mesStr] = anclaje.split("-");
+  const anio = Number(anioStr);
+  const mes = Number(mesStr);
+
+  if (tipo === "MES") {
+    return { desde: inicioDeMes(anio, mes), hasta: finDeMes(anio, mes) };
+  }
+  if (tipo === "TRIMESTRE") {
+    const inicioTrimestre = Math.floor((mes - 1) / 3) * 3 + 1;
+    return { desde: inicioDeMes(anio, inicioTrimestre), hasta: finDeMes(anio, inicioTrimestre + 2) };
+  }
+  if (tipo === "SEMESTRE") {
+    const inicioSemestre = mes <= 6 ? 1 : 7;
+    return { desde: inicioDeMes(anio, inicioSemestre), hasta: finDeMes(anio, inicioSemestre + 5) };
+  }
+  return { desde: `${anio}-01-01`, hasta: `${anio}-12-31` };
+}
 
 function extraerMensaje(err: unknown, fallback: string): string {
   if (
@@ -224,12 +274,51 @@ async function exportarSaldos() {
       .sort((a, b) => b.total - a.total);
   }, [filasSaldos]);
 
+  // --- Estado de cuenta por colaborador (dentro de la pestaña Saldos) ---
+  const [colaboradorCuentaId, setColaboradorCuentaId] = useState("");
+  const [tipoPeriodoCuenta, setTipoPeriodoCuenta] = useState<TipoPeriodo>("MES");
+  const [anclajeCuenta, setAnclajeCuenta] = useState(() => aFechaISO().slice(0, 7));
+  const [desdeCuenta, setDesdeCuenta] = useState(primerDiaDelMes());
+  const [hastaCuenta, setHastaCuenta] = useState(hoyISO());
+  const [desgloseCuenta, setDesgloseCuenta] = useState<DesgloceSaldoColaborador | null>(null);
+  const [loadingCuenta, setLoadingCuenta] = useState(false);
+  const [errorCuenta, setErrorCuenta] = useState("");
+
+  async function generarEstadoCuenta() {
+    if (!colaboradorCuentaId) {
+      setErrorCuenta("Elige un colaborador.");
+      return;
+    }
+    const { desde, hasta } =
+      tipoPeriodoCuenta === "PERSONALIZADO"
+        ? { desde: desdeCuenta, hasta: hastaCuenta }
+        : rangoDesdeAnclaje(tipoPeriodoCuenta, anclajeCuenta);
+
+    if (hasta < desde) {
+      setErrorCuenta("La fecha 'hasta' no puede ser anterior a 'desde'.");
+      return;
+    }
+
+    setLoadingCuenta(true);
+    setErrorCuenta("");
+    try {
+      const [resultado] = await obtenerDesgloceSaldo([colaboradorCuentaId], desde, hasta);
+      setDesgloseCuenta(resultado ?? null);
+      if (!resultado) setErrorCuenta("No se encontró ese colaborador.");
+    } catch (err) {
+      setErrorCuenta(extraerMensaje(err, "No se pudo generar el estado de cuenta."));
+    } finally {
+      setLoadingCuenta(false);
+    }
+  }
+
   // --- Pestaña Ausentismo ---
   const [filtrosAus, setFiltrosAus] = useState({ desde: primerDiaDelMes(), hasta: hoyISO(), areaId: "" });
   const [filasAus, setFilasAus] = useState<FilaReporteAusentismo[]>([]);
   const [loadingAus, setLoadingAus] = useState(false);
   const [errorAus, setErrorAus] = useState("");
   const [cargadoAus, setCargadoAus] = useState(false);
+  const [exportandoAus, setExportandoAus] = useState(false);
 
   async function generarReporteAusentismo() {
     setLoadingAus(true);
@@ -242,6 +331,17 @@ async function exportarSaldos() {
       setErrorAus(extraerMensaje(err, "No se pudo generar el reporte."));
     } finally {
       setLoadingAus(false);
+    }
+  }
+
+  async function exportarAusentismo() {
+    setExportandoAus(true);
+    try {
+      await exportarReporteAusentismoAExcel(filasAus, filtrosAus.desde, filtrosAus.hasta);
+    } catch (err) {
+      setErrorAus(extraerMensaje(err, "No se pudo generar el Excel."));
+    } finally {
+      setExportandoAus(false);
     }
   }
 
@@ -604,17 +704,10 @@ async function exportarSaldos() {
                 <button
                   type="button"
                   className="reportes__boton-exportar"
-                  onClick={() =>
-                    exportarReporteSaldosAExcel(
-                      filasSaldos,
-                      filtroAreaSaldos
-                        ? opciones.areas.find((a) => a.id === filtroAreaSaldos)?.nombre ?? "area"
-                        : "Todas las áreas"
-                    )
-                  }
-                  disabled={filasSaldos.length === 0}
+                  onClick={exportarSaldos}
+                  disabled={filasSaldos.length === 0 || exportandoSaldos}
                 >
-                  Exportar a Excel
+                  {exportandoSaldos ? "Generando…" : "Exportar a Excel"}
                 </button>
               </div>
 
@@ -650,6 +743,133 @@ async function exportarSaldos() {
               )}
             </>
           )}
+
+          <div className="reportes__bloque">
+            <h3>Estado de cuenta por colaborador</h3>
+            <p className="reportes__ayuda">
+              Saldo mes a mes de un colaborador en el período elegido: cuánto tenía al cierre del mes anterior,
+              cuánto devengó, cuánto descansó y con cuánto queda.
+            </p>
+
+            <div className="reportes__filtros">
+              <label className="reportes__campo">
+                Colaborador
+                <select value={colaboradorCuentaId} onChange={(e) => setColaboradorCuentaId(e.target.value)}>
+                  <option value="">Selecciona…</option>
+                  {colaboradores.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.codigo} · {c.nombre}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="reportes__campo">
+                Período
+                <select
+                  value={tipoPeriodoCuenta}
+                  onChange={(e) => setTipoPeriodoCuenta(e.target.value as TipoPeriodo)}
+                >
+                  <option value="MES">Mensual</option>
+                  <option value="TRIMESTRE">Trimestral</option>
+                  <option value="SEMESTRE">Semestral</option>
+                  <option value="ANIO">Anual</option>
+                  <option value="PERSONALIZADO">Personalizado</option>
+                </select>
+              </label>
+
+              {tipoPeriodoCuenta === "PERSONALIZADO" ? (
+                <>
+                  <label className="reportes__campo">
+                    Desde
+                    <input type="date" value={desdeCuenta} onChange={(e) => setDesdeCuenta(e.target.value)} />
+                  </label>
+                  <label className="reportes__campo">
+                    Hasta
+                    <input type="date" value={hastaCuenta} onChange={(e) => setHastaCuenta(e.target.value)} />
+                  </label>
+                </>
+              ) : (
+                <label className="reportes__campo">
+                  Mes de referencia
+                  <input type="month" value={anclajeCuenta} onChange={(e) => setAnclajeCuenta(e.target.value)} />
+                </label>
+              )}
+
+              <button
+                type="button"
+                className="reportes__boton-generar"
+                onClick={generarEstadoCuenta}
+                disabled={loadingCuenta}
+              >
+                {loadingCuenta ? "Generando…" : "Generar"}
+              </button>
+            </div>
+
+            {errorCuenta && (
+              <p role="alert" className="reportes__error">
+                {errorCuenta}
+              </p>
+            )}
+
+            {desgloseCuenta && !loadingCuenta && (
+              <>
+                <p className="reportes__ayuda">
+                  <strong>
+                    {desgloseCuenta.nombre} ({desgloseCuenta.codigo})
+                  </strong>{" "}
+                  · {desgloseCuenta.areaNombre}
+                </p>
+                <div className="reportes__tabla-wrap">
+                  <table className="reportes__tabla">
+                    <thead>
+                      <tr>
+                        <th>Mes</th>
+                        <th>Saldo del mes anterior</th>
+                        <th>Devengo del mes</th>
+                        <th>Descanso</th>
+                        <th>Permiso</th>
+                        <th>Ajuste</th>
+                        <th>Saldo de ese mes</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {desgloseCuenta.meses.map((fila) => (
+                        <tr key={`${fila.anio}-${fila.mes}`}>
+                          <td>
+                            {MESES[fila.mes - 1]} {fila.anio}
+                          </td>
+                          <td className={fila.saldoInicial < 0 ? "reportes__saldo-negativo" : ""}>
+                            {formatDias(fila.saldoInicial)}
+                          </td>
+                          <td>{formatDias(fila.devengado)}</td>
+                          <td>{formatDias(fila.descansado)}</td>
+                          <td>{formatDias(fila.permiso)}</td>
+                          <td>{formatDias(fila.ajuste)}</td>
+                          <td className={fila.saldoAcumulado < 0 ? "reportes__saldo-negativo" : ""}>
+                            {formatDias(fila.saldoAcumulado)}
+                          </td>
+                        </tr>
+                      ))}
+                      <tr className="reportes__fila-total">
+                        <td>Total del período</td>
+                        <td className={desgloseCuenta.saldoInicial < 0 ? "reportes__saldo-negativo" : ""}>
+                          {formatDias(desgloseCuenta.saldoInicial)}
+                        </td>
+                        <td>{formatDias(desgloseCuenta.totalDevengado)}</td>
+                        <td>{formatDias(desgloseCuenta.totalDescansado)}</td>
+                        <td>{formatDias(desgloseCuenta.totalPermiso)}</td>
+                        <td>{formatDias(desgloseCuenta.totalAjuste)}</td>
+                        <td className={desgloseCuenta.saldoFinal < 0 ? "reportes__saldo-negativo" : ""}>
+                          {formatDias(desgloseCuenta.saldoFinal)}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </div>
         </section>
       )}
 
@@ -740,13 +960,13 @@ async function exportarSaldos() {
 
               <div className="reportes__tabla-header">
                 <h3>Detalle por colaborador</h3>
-                              <button
+                <button
                   type="button"
                   className="reportes__boton-exportar"
-                  onClick={exportarSaldos}
-                  disabled={filasSaldos.length === 0 || exportandoSaldos}
+                  onClick={exportarAusentismo}
+                  disabled={filasAus.length === 0 || exportandoAus}
                 >
-                  {exportandoSaldos ? "Generando…" : "Exportar a Excel"}
+                  {exportandoAus ? "Generando…" : "Exportar a Excel"}
                 </button>
               </div>
 

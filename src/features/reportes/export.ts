@@ -4,9 +4,9 @@ import type {
   FilaReporteSolicitud,
   FilaReporteAusentismo,
   FilaReporteAjuste,
-  DesgloceAnualColaborador,
+  DesgloceSaldoColaborador,
 } from "./api";
-import { obtenerDesgloceAnual } from "./api";
+import { obtenerDesgloceSaldo } from "./api";
 import type { ColaboradorConSaldo } from "../colaboradores/api";
 import { diasSubsidio } from "../rrhh/api";
 import { aFechaISO } from "../../utils/format";
@@ -226,7 +226,7 @@ const FILA_TITULO_VACACIONES = FILA_TOTAL + 2;
 function agregarHojaColaborador(
   workbook: ExcelJS.Workbook,
   nombresUsados: Set<string>,
-  persona: DesgloceAnualColaborador,
+  persona: DesgloceSaldoColaborador,
   anio: number,
   logoId: number | null
 ) {
@@ -369,12 +369,12 @@ function agregarHojaColaborador(
   celdaTituloVac.font = { bold: true, size: 10, color: { argb: GRIS_TEXTO } };
   filaActual += 1;
 
-  if (persona.vacacionesDelAnio.length === 0) {
+  if (persona.vacacionesDelRango.length === 0) {
     const celda = hoja.getCell(filaActual, 2);
     celda.value = "Sin vacaciones registradas en el año.";
     celda.font = { italic: true, size: 9, color: { argb: GRIS_SUAVE } };
   } else {
-    for (const v of persona.vacacionesDelAnio) {
+    for (const v of persona.vacacionesDelRango) {
       const celda = hoja.getCell(filaActual, 2);
       celda.value = `${formatearFechaLarga(v.fechaInicio)} — ${formatearFechaLarga(v.fechaFin)} (${v.dias} días)`;
       celda.font = { size: 9 };
@@ -488,7 +488,11 @@ export async function exportarReporteSaldosAExcel(filas: ColaboradorConSaldo[], 
   // de devengo/descanso del año — igual que el resumen, respeta el filtro.
   if (filas.length > 0) {
     const anio = new Date().getFullYear();
-    const desglose = await obtenerDesgloceAnual(anio, filas.map((f) => f.id));
+    const desglose = await obtenerDesgloceSaldo(
+      filas.map((f) => f.id),
+      `${anio}-01-01`,
+      `${anio}-12-31`
+    );
     const nombresUsados = new Set<string>(["Resumen"]);
     for (const persona of desglose) {
       agregarHojaColaborador(workbook, nombresUsados, persona, anio, logoId);
