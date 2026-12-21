@@ -165,13 +165,15 @@ export async function obtenerSolicitudesPendientesEquipo(): Promise<SolicitudPen
 }
 
 // Para la mayoría de las solicitudes "de mi equipo", quien decide es el
-// encargado de área -- pero la vacación de un docente-académico la decide
-// Dirección (migración 20261220210000_vacaciones_docentes_academicos_a_director.sql:
-// RLS le da esa misma aprobación de primera instancia solo para ese caso).
-// El correo de notificación debe decir quién fue de verdad, no "encargado
-// de área" por defecto. No hace falta preguntar el rol de quien llama: si
-// la actualización llegó a pasar siendo este un caso de docente-académico
-// y VACACIONES, por RLS solo pudo haber sido Dirección.
+// encargado de área -- pero dos casos de VACACIONES los decide Dirección
+// en su lugar (RLS le da esa misma aprobación de primera instancia solo
+// para ellos): la de un docente-académico (migración 20261220210000) y la
+// de un encargado de área sobre su propia solicitud, que antes no la
+// aprobaba nadie (migración 20261220211500). El correo de notificación
+// debe decir quién fue de verdad, no "encargado de área" por defecto. No
+// hace falta preguntar el rol de quien llama: si la actualización llegó a
+// pasar siendo uno de estos casos y VACACIONES, por RLS solo pudo haber
+// sido Dirección.
 async function determinarQuienDecideArea(solicitudId: string): Promise<QuienDecide> {
   const { data } = await supabase
     .from("solicitudes")
@@ -188,7 +190,9 @@ async function determinarQuienDecideArea(solicitudId: string): Promise<QuienDeci
   const tipoPersonal = colaborador ? unoDeRelacion(colaborador.tipos_personal) : null;
 
   const esDocenteAcademico = colaborador?.rol === "PERSONAL" && tipoPersonal?.nombre === "Académico";
-  return data?.tipo === "VACACIONES" && esDocenteAcademico ? "DIRECTOR" : "AREA";
+  const esEncargadoDeArea = colaborador?.rol === "ENCARGADO_AREA";
+  const loDecideDireccion = data?.tipo === "VACACIONES" && (esDocenteAcademico || esEncargadoDeArea);
+  return loDecideDireccion ? "DIRECTOR" : "AREA";
 }
 
 export async function aprobarSolicitudArea(solicitudId: string) {
