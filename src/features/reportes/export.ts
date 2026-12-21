@@ -632,8 +632,9 @@ function agregarHojaEstadoCuenta(
 }
 
 /** Exporta el estado de cuenta de uno o varios colaboradores (por ejemplo,
- * todos los de un área o un tipo de personal) en un solo libro, una hoja por
- * persona. */
+ * todos los de un área o un tipo de personal) en un solo libro: una hoja
+ * "Resumen" con los totales del período de cada colaborador, seguida de una
+ * hoja por persona con el detalle mes a mes. */
 export async function exportarEstadoCuentaAExcel(
   personas: DesgloceSaldoColaborador[],
   desde: string,
@@ -641,14 +642,45 @@ export async function exportarEstadoCuentaAExcel(
 ) {
   if (personas.length === 0) return;
 
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = "St. Mary School";
-  workbook.created = new Date();
-  workbook.calcProperties = { fullCalcOnLoad: true };
+  const columnasResumen: ColumnaReporte[] = [
+    { header: "Código", key: "codigo", width: 12 },
+    { header: "Nombre", key: "nombre", width: 28 },
+    { header: "Área", key: "area", width: 20 },
+    { header: "Saldo inicial", key: "saldoInicial", width: 14, numerica: true, numFmt: "0.0" },
+    { header: "Devengo", key: "devengo", width: 12, numerica: true, numFmt: "0.0" },
+    { header: "Descanso", key: "descanso", width: 12, numerica: true, numFmt: "0.0" },
+    { header: "Permiso", key: "permiso", width: 12, numerica: true, numFmt: "0.0" },
+    { header: "Ajuste", key: "ajuste", width: 12, numerica: true, numFmt: "0.0" },
+    { header: "Saldo final", key: "saldoFinal", width: 14, numerica: true, numFmt: "0.0" },
+  ];
 
-  const logoId = await cargarLogo(workbook);
-  const nombresUsados = new Set<string>();
+  const { workbook, hoja, logoId } = await crearLibroConEncabezado({
+    nombreHoja: "Resumen",
+    titulo: "Estado de cuenta de vacaciones",
+    subtitulo: `Periodo ${formatearFechaLarga(desde)} — ${formatearFechaLarga(
+      hasta
+    )} · Generado el ${formatearFechaLarga(aFechaISO())}`,
+    columnas: columnasResumen,
+  });
 
+  personas.forEach((p, indice) => {
+    const fila = hoja.addRow({
+      codigo: p.codigo,
+      nombre: p.nombre,
+      area: p.areaNombre,
+      saldoInicial: p.saldoInicial,
+      devengo: p.totalDevengado,
+      descanso: p.totalDescansado,
+      permiso: p.totalPermiso,
+      ajuste: p.totalAjuste,
+      saldoFinal: p.saldoFinal,
+    });
+    estilizarFilaDatos(fila, columnasResumen, indice);
+    if (p.saldoInicial < 0) fila.getCell("saldoInicial").font = { bold: true, size: 9, color: { argb: ROSA_INK } };
+    if (p.saldoFinal < 0) fila.getCell("saldoFinal").font = { bold: true, size: 9, color: { argb: ROSA_INK } };
+  });
+
+  const nombresUsados = new Set<string>(["Resumen"]);
   for (const persona of personas) {
     agregarHojaEstadoCuenta(workbook, nombresUsados, persona, desde, hasta, logoId);
   }
