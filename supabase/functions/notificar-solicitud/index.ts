@@ -2,10 +2,15 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { enviarCorreo } from "../_shared/gmail.ts";
 import { plantillaNuevaSolicitud, plantillaDecision } from "../_shared/plantillaCorreo.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+const ORIGENES_PERMITIDOS = ["https://rrhh-st-mary.pages.dev", "http://localhost:5173"];
+
+function construirCorsHeaders(origin: string | null) {
+  return {
+    "Access-Control-Allow-Origin": origin && ORIGENES_PERMITIDOS.includes(origin) ? origin : ORIGENES_PERMITIDOS[0],
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    Vary: "Origin",
+  };
+}
 
 const DURACION_LABEL: Record<string, string> = {
   HORAS: "Horas",
@@ -27,7 +32,7 @@ const MOTIVO_LABEL: Record<string, string> = {
 
 const TIPO_LABEL: Record<string, string> = { VACACIONES: "vacaciones", PERMISO: "permiso", SUBSIDIO: "subsidio" };
 
-function json(body: unknown, status = 200) {
+function json(corsHeaders: Record<string, string>, body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -35,13 +40,15 @@ function json(body: unknown, status = 200) {
 }
 
 Deno.serve(async (req) => {
+  const corsHeaders = construirCorsHeaders(req.headers.get("origin"));
+
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
     const authHeader = req.headers.get("Authorization");
-    if (!authHeader) return json({ error: "No autorizado" }, 401);
+    if (!authHeader) return json(corsHeaders, { error: "No autorizado" }, 401);
 
     const comoUsuario = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
       global: { headers: { Authorization: authHeader } },
@@ -49,7 +56,7 @@ Deno.serve(async (req) => {
     const {
       data: { user },
     } = await comoUsuario.auth.getUser();
-    if (!user) return json({ error: "No autorizado" }, 401);
+    if (!user) return json(corsHeaders, { error: "No autorizado" }, 401);
 
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
@@ -58,25 +65,25 @@ Deno.serve(async (req) => {
       .select("id, nombre, correo, rol, area_id, jefe_inmediato_id, es_director")
       .eq("id", user.id)
       .single();
-    if (errorSolicitante || !solicitante) return json({ error: "No se encontró tu perfil." }, 403);
+    if (errorSolicitante || !solicitante) return json(corsHeaders, { error: "No se encontró tu perfil." }, 403);
 
     const body = await req.json();
     const { tipo, solicitudId } = body as { tipo: "nueva" | "decision"; solicitudId: string };
-    if (!tipo || !solicitudId) return json({ error: "Faltan tipo o solicitudId." }, 400);
+    if (!tipo || !solicitudId) return json(corsHeaders, { error: "Faltan tipo o solicitudId." }, 400);
 
     const { data: solicitud, error: errorSolicitud } = await admin
       .from("solicitudes")
       .select(
-        "id, tipo, colaborador_id, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, hora_inicio, hora_fin, duracion, motivo_permiso, motivo_otro, observaciones, constancia_url, email_thread_id, email_message_id, colaboradores!solicitudes_colaborador_id_fkey(id, nombre, correo, jefe_inmediato_id, area_id, areas(nombre))"
+        "id, tipo, colaborador_id, fecha_inicio, fecha_fin, dias_solicitados, fecha_permiso, hora_inicio, hora_fin, duracion, motivo_permiso, motivo_otro, observaciones, constancia_url, email_thread_id, email_message_id, aprobado_area_por, colaboradores!solicitudes_colaborador_id_fkey(id, nombre, correo, jefe_inmediato_id, area_id, areas(nombre))"
       )
       .eq("id", solicitudId)
       .single();
-    if (errorSolicitud || !solicitud) return json({ error: "No se encontró la solicitud." }, 404);
+    if (errorSolicitud || !solicitud) return json(corsHeaders, { error: "No se encontró la solicitud." }, 404);
 
     const colaboradorSolicitud = Array.isArray(solicitud.colaboradores)
       ? solicitud.colaboradores[0]
       : solicitud.colaboradores;
-    if (!colaboradorSolicitud) return json({ error: "La solicitud no tiene colaborador asociado." }, 400);
+    if (!colaboradorSolicitud) return json(corsHeaders, { error: "La solicitud no tiene colaborador asociado." }, 400);
 
     const logoUrl = `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/avatars/_branding/logo-stmary.png`;
 
@@ -111,15 +118,15 @@ Deno.serve(async (req) => {
 
     if (tipo === "nueva") {
       if (colaboradorSolicitud.id !== user.id) {
-        return json({ error: "Solo puedes notificar tu propia solicitud." }, 403);
+        return json(corsHeaders, { error: "Solo puedes notificar tu propia solicitud." }, 403);
       }
       if (!["VACACIONES", "PERMISO", "SUBSIDIO"].includes(solicitud.tipo)) {
-        return json({ ok: true, omitido: "Este tipo de solicitud no envía correo." });
+        return json(corsHeaders, { ok: true, omitido: "Este tipo de solicitud no envía correo." });
       }
 
       const destinatarios = await resolverDestinatariosInternos();
       if (destinatarios.length === 0) {
-        return json({ ok: true, omitido: "No hay destinatarios configurados (sin jefe/RRHH/Dirección)." });
+        return json(corsHeaders, { ok: true, omitido: "No hay destinatarios configurados (sin jefe/RRHH/Dirección)." });
       }
 
       const areaNombre = Array.isArray(colaboradorSolicitud.areas)
@@ -150,7 +157,7 @@ Deno.serve(async (req) => {
       const asunto = `Solicitud de ${TIPO_LABEL[solicitud.tipo] ?? solicitud.tipo} — ${colaboradorSolicitud.nombre}`;
 
       const resultado = await enviarCorreo({
-        impersonar: colaboradorSolicitud.correo,
+        impersonar: user.email!,
         destinatarios,
         asunto,
         html,
@@ -161,35 +168,53 @@ Deno.serve(async (req) => {
         .update({ email_thread_id: resultado.threadId, email_message_id: resultado.messageIdHeader })
         .eq("id", solicitudId);
 
-      return json({ ok: true, threadId: resultado.threadId });
+      return json(corsHeaders, { ok: true, threadId: resultado.threadId });
     }
 
     if (tipo === "decision") {
       const { decision } = body as {
         decision?: { aprobada: boolean; quienDecide: "AREA" | "RRHH" | "DIRECTOR"; motivoRechazo?: string };
       };
-      if (!decision) return json({ error: "Falta decision." }, 400);
+      if (!decision) return json(corsHeaders, { error: "Falta decision." }, 400);
 
       if (decision.quienDecide === "RRHH" && solicitante.rol !== "RRHH") {
-        return json({ error: "Solo RRHH puede notificar la autorización final." }, 403);
+        return json(corsHeaders, { error: "Solo RRHH puede notificar la autorización final." }, 403);
       }
-      if (decision.quienDecide === "AREA" && !["ENCARGADO_AREA", "RRHH"].includes(solicitante.rol)) {
-        return json({ error: "Solo un encargado de área o RRHH puede notificar esta decisión." }, 403);
+      if (decision.quienDecide === "AREA") {
+        if (!["ENCARGADO_AREA", "RRHH"].includes(solicitante.rol)) {
+          return json(corsHeaders, { error: "Solo un encargado de área o RRHH puede notificar esta decisión." }, 403);
+        }
+        if (decision.aprobada && solicitud.aprobado_area_por !== user.id) {
+          return json(corsHeaders, { error: "Esta aprobación de área no quedó registrada a tu nombre." }, 403);
+        }
+        if (solicitante.rol === "ENCARGADO_AREA" && colaboradorSolicitud.area_id !== solicitante.area_id) {
+          const { data: delegacion } = await admin
+            .from("delegaciones_aprobacion")
+            .select("id")
+            .eq("delegado_id", user.id)
+            .eq("area_id", colaboradorSolicitud.area_id)
+            .lte("fecha_inicio", new Date().toISOString().slice(0, 10))
+            .gte("fecha_fin", new Date().toISOString().slice(0, 10))
+            .maybeSingle();
+          if (!delegacion) {
+            return json(corsHeaders, { error: "Esta solicitud no pertenece a tu equipo." }, 403);
+          }
+        }
       }
       if (decision.quienDecide === "DIRECTOR" && !solicitante.es_director) {
-        return json({ error: "Solo Dirección puede notificar esta decisión." }, 403);
+        return json(corsHeaders, { error: "Solo Dirección puede notificar esta decisión." }, 403);
       }
 
       if (!solicitud.email_thread_id) {
-        return json({ ok: true, omitido: "Esta solicitud no tiene un correo inicial para responder." });
+        return json(corsHeaders, { ok: true, omitido: "Esta solicitud no tiene un correo inicial para responder." });
       }
 
       const destinatarios = (await resolverDestinatariosInternos())
         .concat(colaboradorSolicitud.correo ? [colaboradorSolicitud.correo] : [])
-        .filter((correo) => correo !== solicitante.correo);
+        .filter((correo) => correo !== user.email);
 
       if (destinatarios.length === 0) {
-        return json({ ok: true, omitido: "No hay destinatarios para la respuesta." });
+        return json(corsHeaders, { ok: true, omitido: "No hay destinatarios para la respuesta." });
       }
 
       const QUIEN_DECIDE_LABEL = {
@@ -210,7 +235,7 @@ Deno.serve(async (req) => {
       const asuntoBase = `Solicitud de ${TIPO_LABEL[solicitud.tipo] ?? solicitud.tipo} — ${colaboradorSolicitud.nombre}`;
 
       const resultado = await enviarCorreo({
-        impersonar: solicitante.correo,
+        impersonar: user.email!,
         destinatarios,
         asunto: `Re: ${asuntoBase}`,
         html,
@@ -219,12 +244,12 @@ Deno.serve(async (req) => {
         references: solicitud.email_message_id ?? undefined,
       });
 
-      return json({ ok: true, threadId: resultado.threadId });
+      return json(corsHeaders, { ok: true, threadId: resultado.threadId });
     }
 
-    return json({ error: "tipo debe ser 'nueva' o 'decision'." }, 400);
+    return json(corsHeaders, { error: "tipo debe ser 'nueva' o 'decision'." }, 400);
   } catch (err) {
     console.error("Error en notificar-solicitud:", err);
-    return json({ error: String(err) }, 500);
+    return json(corsHeaders, { error: String(err) }, 500);
   }
 });

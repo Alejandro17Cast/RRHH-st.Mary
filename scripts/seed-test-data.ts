@@ -8,7 +8,6 @@ const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 console.log("SUPABASE_URL cargada:", Boolean(supabaseUrl));
 console.log("SERVICE_ROLE_KEY cargada:", Boolean(serviceRoleKey));
-console.log("Primeros caracteres de la clave:", serviceRoleKey?.slice(0, 15));
 
 if (!supabaseUrl || !serviceRoleKey) {
   throw new Error("Define SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY en tu .env.local antes de correr esto.");

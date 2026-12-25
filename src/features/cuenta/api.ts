@@ -67,8 +67,8 @@ export async function actualizarFotoPerfil(colaboradorId: string, archivo: File)
 }
 
 export async function cambiarContrasena(nuevaContrasena: string): Promise<void> {
-  if (nuevaContrasena.length < 6) {
-    throw new Error("La contraseña debe tener al menos 6 caracteres.");
+  if (nuevaContrasena.length < 10) {
+    throw new Error("La contraseña debe tener al menos 10 caracteres.");
   }
   const { error } = await supabase.auth.updateUser({ password: nuevaContrasena });
   if (error) throw error;
