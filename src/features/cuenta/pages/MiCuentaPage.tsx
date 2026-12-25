@@ -83,8 +83,8 @@ export function MiCuentaPage() {
     setErrorContrasena("");
     setExitoContrasena("");
 
-    if (nuevaContrasena.length < 6) {
-      setErrorContrasena("La contraseña debe tener al menos 6 caracteres.");
+    if (nuevaContrasena.length < 10) {
+      setErrorContrasena("La contraseña debe tener al menos 10 caracteres.");
       return;
     }
     if (nuevaContrasena !== confirmarContrasena) {
@@ -179,8 +179,10 @@ export function MiCuentaPage() {
               value={nuevaContrasena}
               onChange={(e) => setNuevaContrasena(e.target.value)}
               autoComplete="new-password"
+              minLength={10}
             />
           </label>
+          <p className="cuenta__ayuda">Mínimo 10 caracteres.</p>
 
           <label className="cuenta__campo">
             Confirmar contraseña
