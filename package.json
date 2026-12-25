@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "seed:test": "tsx scripts/seed-test-data.ts"
+    "seed:test": "tsx scripts/seed-test-data.ts",
+    "pretest:security": "npm run build",
+    "test:security": "vitest run --config vitest.security.config.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
@@ -30,6 +32,7 @@
     "supabase": "^3.4.0",
     "tsx": "^4.23.15",
     "typescript": "~7.0.2",
-    "vite": "^8.4.0"
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
   }
 }
