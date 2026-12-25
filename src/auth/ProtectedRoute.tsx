@@ -2,13 +2,14 @@
 import type { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { useSession } from "./AuthProvider";
+import { MfaChallenge } from "./MfaChallenge";
 import "./ProtectedRoute.css";
 import "./CuentaDesactivada.css";
 
 type Rol = "RRHH" | "ENCARGADO_AREA" | "PERSONAL";
 
 export function ProtectedRoute({ children, roles }: { children: ReactNode; roles?: Rol[] }) {
-  const { session, colaborador, loading, error, signOut } = useSession();
+  const { session, colaborador, loading, error, signOut, aal } = useSession();
 
   if (loading) {
     return <p role="status">Cargando…</p>;
@@ -16,6 +17,10 @@ export function ProtectedRoute({ children, roles }: { children: ReactNode; roles
 
   if (!session) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+    return <MfaChallenge />;
   }
 
   if (colaborador && !colaborador.activo) {

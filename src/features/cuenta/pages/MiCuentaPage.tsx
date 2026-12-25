@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSession } from "../../../auth/AuthProvider";
 import { obtenerMiPerfil, actualizarFotoPerfil, cambiarContrasena, type MiPerfil } from "../api";
+import { SeccionMfa } from "../components/SeccionMfa";
 import "./MiCuentaPage.css";
 
 function extraerMensaje(err: unknown, fallback: string): string {
@@ -210,6 +211,8 @@ export function MiCuentaPage() {
           </button>
         </form>
       </section>
+
+      <SeccionMfa />
     </main>
   );
 }

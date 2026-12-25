@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
+import { obtenerNivelAseguramiento, type NivelAseguramiento } from "./mfa";
 
 type Rol = "RRHH" | "ENCARGADO_AREA" | "PERSONAL";
 
@@ -20,6 +21,8 @@ type AuthState = {
   error: string | null;
   signOut: () => Promise<void>;
   refrescarColaborador: () => Promise<void>;
+  aal: NivelAseguramiento | null;
+  refrescarAal: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
@@ -29,6 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [colaborador, setColaborador] = useState<Colaborador | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [aal, setAal] = useState<NivelAseguramiento | null>(null);
 
   useEffect(() => {
     const { data: listener } = supabase.auth.onAuthStateChange((_event, currentSession) => {
@@ -87,6 +91,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [session?.user.id]);
 
+  async function cargarAal() {
+    try {
+      setAal(await obtenerNivelAseguramiento());
+    } catch {
+      setAal(null);
+    }
+  }
+
+  useEffect(() => {
+    if (!session) {
+      setAal(null);
+      return;
+    }
+    void cargarAal();
+  }, [session?.user.id]);
+
   useEffect(() => {
     if (!session) return;
 
@@ -125,7 +145,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ session, colaborador, loading, error, signOut, refrescarColaborador }}>
+    <AuthContext.Provider
+      value={{ session, colaborador, loading, error, signOut, refrescarColaborador, aal, refrescarAal: cargarAal }}
+    >
       {children}
     </AuthContext.Provider>
   );
