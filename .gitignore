@@ -12,6 +12,10 @@ dist
 dist-ssr
 *.local
 
+# Entorno de QA (Fase 1-5 de la simulación): temporal, nunca se commitea
+.qa-functions-workdir/
+.qa-registro-fase5.md
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
